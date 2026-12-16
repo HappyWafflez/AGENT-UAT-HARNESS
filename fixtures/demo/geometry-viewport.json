@@ -1,0 +1,12 @@
+{
+  "name": "geometry-viewport",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/geometry.html" },
+    { "id": "default-size", "do": "assertText", "selector": "#viewport-readout", "text": "1280x800" },
+    { "id": "size", "do": "viewport", "width": 1440, "height": 900 },
+    { "id": "resized", "do": "assertText", "selector": "#viewport-readout", "text": "1440x900" },
+    { "id": "still", "do": "assertInView", "selector": "#ok" },
+    { "id": "restore", "do": "viewport", "width": 1280, "height": 800 }
+  ]
+}

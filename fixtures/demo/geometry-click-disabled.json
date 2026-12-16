@@ -1,0 +1,9 @@
+{
+  "name": "geometry-click-disabled",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/geometry.html" },
+    { "id": "press", "do": "click", "selector": "#disabled", "scroll": false }
+  ]
+}

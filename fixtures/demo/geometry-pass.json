@@ -1,0 +1,22 @@
+{
+  "name": "geometry-pass",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/geometry.html" },
+    { "id": "default-size", "do": "assertText", "selector": "#viewport-readout", "text": "1280x800" },
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "in-view", "do": "assertInView", "selector": "#ok" },
+    { "id": "hit", "do": "assertHit", "selector": "#ok" },
+    { "id": "nested-label", "do": "assertHit", "selector": "#choice" },
+    { "id": "svg-child", "do": "assertHit", "selector": "#badge rect" },
+    { "id": "disabled-hit", "do": "assertHit", "selector": "#disabled" },
+    { "id": "enabled", "do": "assertEnabled", "selector": "#ok" },
+    { "id": "shot", "do": "screenshot", "file": "in-view.png", "subject": "#ok" },
+    { "id": "scroll-before", "do": "assertText", "selector": "#scroll-readout", "text": "0,0" },
+    { "id": "moves-before", "do": "assertAttribute", "selector": "html", "name": "data-moves", "value": "0" },
+    { "id": "press", "do": "click", "selector": "#go", "scroll": false },
+    { "id": "pressed", "do": "assertText", "selector": "#clicks", "text": "1" },
+    { "id": "scroll-after", "do": "assertText", "selector": "#scroll-readout", "text": "0,0" },
+    { "id": "moves-after", "do": "assertAttribute", "selector": "html", "name": "data-moves", "value": "0" }
+  ]
+}

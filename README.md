@@ -26,7 +26,7 @@ node bin/uat.mjs \
   --output /tmp/uat-out
 ```
 
-The process is headless. Steps run one at a time in a new browser context that is discarded when the run ends. A passing run exits 0 and writes `report.json` plus any screenshots into `--output`. A failed assertion exits 1. Interrupt and terminate close the browser and exit 130 or 143.
+The process is headless. Steps run one at a time in a new browser context that is discarded when the run ends. The context opens at 1280×800. A `viewport` step changes that size for the steps after it. A passing run exits 0 and writes `report.json` plus any screenshots into `--output`. A failed assertion exits 1. Interrupt and terminate close the browser and exit 130 or 143.
 
 | Exit | Meaning |
 | --- | --- |
@@ -88,10 +88,58 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertChecked` | `selector`, `checked` | |
 | `assertValidation` | `selector` | The field's validation message is non-empty |
 | `assertUrl` | `pathname` or `includes` | |
-| `screenshot` | `file`, optional `selector`, optional `settleMs` | Viewport unless `selector` is set. `file` is a basename |
+| `screenshot` | `file`, optional `selector` or `subject`, optional `settleMs` | `selector` captures that element and may scroll it into view. `subject` checks it is fully in view, then captures the viewport without scrolling. `file` is a basename |
 | `wait` | `ms` | At most 120000 |
+| `viewport` | `width`, `height` | Integers. Width 320–3840, height 320–2160 |
+| `scroll` | `axis`, `selector` | `axis` must be `"y"`. Moves the document vertically and leaves the horizontal position unchanged |
+| `assertInView` | `selector` | No scroll. The box is fully inside the viewport and not clipped by a nested overflow ancestor |
+| `assertHit` | `selector` | No scroll. The element at the center is the target or a descendant |
+| `assertEnabled` | `selector` | No scroll. The control is not disabled or `aria-disabled` |
+
+`assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
+
+A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
 `fixtures/demo/readonly.json` is a read-only pass. `fixtures/demo/expect-failure.json` is expected to exit 1. `fixtures/demo/write-blocked.json` is refused because it edits a form without opting in.
+
+## Geometry checks
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/geometry-pass.json \
+  --browser "$BROWSER_PATH" \
+  --output /tmp/uat-geometry
+```
+
+`--demo` serves the fixture page. `--scenario` selects that file instead of the main demo. A scenario outside this repository uses `--base-url` and does not need `--demo`.
+
+```json
+{ "id": "size", "do": "viewport", "width": 1440, "height": 900 }
+{ "id": "down", "do": "scroll", "axis": "y", "selector": "#section" }
+{ "id": "seen", "do": "assertInView", "selector": "#save" }
+{ "id": "hit", "do": "assertHit", "selector": "#save" }
+{ "id": "on", "do": "assertEnabled", "selector": "#save" }
+{ "id": "shot", "do": "screenshot", "file": "section.png", "subject": "#save" }
+{ "id": "press", "do": "click", "selector": "#save", "scroll": false }
+```
+
+`fixtures/demo/geometry-pass.json` passes: default 1280×800, nested label, SVG child, pointer click, and unchanged scroll. `fixtures/demo/geometry-viewport.json` resizes the context. `fixtures/demo/geometry-scroll.json` starts at a horizontal offset, checks that the assertions leave it, then scrolls vertically and keeps that offset.
+
+These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/geometry-viewport-clip.json` | Box is past the right edge of the viewport |
+| `fixtures/demo/geometry-nested-clip.json` | Box is clipped horizontally inside a nested pane |
+| `fixtures/demo/geometry-overlay.json` | An SVG child covers the control |
+| `fixtures/demo/geometry-disabled.json` | The control has `disabled` |
+| `fixtures/demo/geometry-aria-disabled.json` | The control has `aria-disabled` |
+| `fixtures/demo/geometry-hidden.json` | The node is hidden and stays hidden |
+| `fixtures/demo/geometry-click-refused.json` | Overlay blocks the pointer click |
+| `fixtures/demo/geometry-click-disabled.json` | Disabled control blocks the pointer click |
+| `fixtures/demo/geometry-screenshot-refused.json` | Subject is outside the viewport |
+| `fixtures/demo/geometry-scroll-axis.json` | `axis` is not `"y"`, so nothing scrolls |
 
 ## Limits
 

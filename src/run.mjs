@@ -1,5 +1,13 @@
 import path from "node:path";
 
+import {
+  enabledProblem,
+  hitProblem,
+  pointerProblem,
+  probeTarget,
+  scrollVertically,
+  viewProblem,
+} from "./geometry.mjs";
 import { redact } from "./scenario.mjs";
 
 const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
@@ -36,6 +44,48 @@ function screenshotFile(name) {
   return base;
 }
 
+function requireSelector(selector) {
+  if (typeof selector !== "string" || !selector.trim()) {
+    throw new Error("selector is required");
+  }
+  return selector;
+}
+
+async function inspect(page, selector, timeoutMs) {
+  const target = requireSelector(selector);
+  const start = Date.now();
+  let last = `selector matched nothing: ${target}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeTarget, target);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
+function viewportSize(step) {
+  const width = Number(step.width);
+  const height = Number(step.height);
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 320 ||
+    width > 3840 ||
+    height < 320 ||
+    height > 2160
+  ) {
+    throw new Error("viewport width must be an integer from 320 to 3840 and height from 320 to 2160");
+  }
+  return { width, height };
+}
+
 async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   const action = String(step.do || "");
   const timeout = Number(step.timeoutMs || timeoutMs);
@@ -57,6 +107,51 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
       throw new Error("wait must be between 0 and 120000 ms");
     }
     await sleep(ms);
+    return;
+  }
+  if (action === "viewport") {
+    await page.setViewportSize(viewportSize(step));
+    return;
+  }
+  if (action === "scroll") {
+    if (step.axis !== "y") throw new Error("scroll axis must be y");
+    const selector = requireSelector(step.selector);
+    const moved = await page.evaluate(scrollVertically, selector);
+    if (!moved || moved.missing) throw new Error(`selector matched nothing: ${selector}`);
+    if (Math.abs(moved.afterX - moved.beforeX) > 0.5) {
+      throw new Error(
+        `vertical scroll changed the horizontal position from ${Math.round(moved.beforeX)} to ${Math.round(moved.afterX)}`,
+      );
+    }
+    return;
+  }
+  if (action === "assertInView") {
+    const problem = viewProblem(await inspect(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertHit") {
+    const problem = hitProblem(await inspect(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertEnabled") {
+    const problem = enabledProblem(await inspect(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "click" && step.scroll === false) {
+    const info = await inspect(page, step.selector, timeout);
+    const problem = pointerProblem(info);
+    if (problem) throw new Error(problem);
+    const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    await page.mouse.click(info.center.x, info.center.y);
+    const after = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    if (Math.abs(after.x - before.x) > 0.5 || Math.abs(after.y - before.y) > 0.5) {
+      throw new Error(
+        `pointer click changed scroll from ${Math.round(before.x)},${Math.round(before.y)} to ${Math.round(after.x)},${Math.round(after.y)}`,
+      );
+    }
     return;
   }
   if (action === "click") {
@@ -152,9 +247,16 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     return;
   }
   if (action === "screenshot") {
+    if (step.selector && step.subject) {
+      throw new Error("screenshot uses selector or subject, not both");
+    }
     if (step.settleMs) await sleep(Number(step.settleMs));
     const file = path.join(outputDir, screenshotFile(step.file));
-    if (step.selector) {
+    if (step.subject) {
+      const problem = viewProblem(await inspect(page, step.subject, timeout));
+      if (problem) throw new Error(problem);
+      await page.screenshot({ path: file });
+    } else if (step.selector) {
       await page.locator(step.selector).first().screenshot({ path: file });
     } else {
       await page.screenshot({ path: file });

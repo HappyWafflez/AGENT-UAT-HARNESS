@@ -1,0 +1,17 @@
+{
+  "name": "geometry-scroll",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/geometry.html?x=80" },
+    { "id": "shifted", "do": "assertText", "selector": "#scroll-readout", "text": "80,0" },
+    { "id": "in-view", "do": "assertInView", "selector": "#ok" },
+    { "id": "hit", "do": "assertHit", "selector": "#ok" },
+    { "id": "nested-label", "do": "assertHit", "selector": "#choice" },
+    { "id": "enabled", "do": "assertEnabled", "selector": "#ok" },
+    { "id": "unchanged", "do": "assertText", "selector": "#scroll-readout", "text": "80,0" },
+    { "id": "down", "do": "scroll", "axis": "y", "selector": "#below" },
+    { "id": "brought-up", "do": "assertInView", "selector": "#below" },
+    { "id": "kept-x", "do": "assertText", "selector": "#scroll-readout", "includes": "80," }
+  ]
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" data-moves="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geometry checks</title>
+  <style>
+    html { overflow-anchor: none; scroll-behavior: auto; scrollbar-width: none; }
+    body { margin: 0; width: 2400px; height: 2600px; position: relative; font: 16px/20px sans-serif; }
+    button { padding: 0; margin: 0; border: 0; font: inherit; background: #e8e8e8; }
+    #readouts { position: absolute; left: 16px; top: 16px; width: 180px; }
+    #readouts p { margin: 0; height: 18px; }
+    #ok { position: absolute; left: 240px; top: 80px; width: 140px; height: 36px; }
+    #ok-label { display: block; width: 140px; height: 36px; }
+    #disabled { position: absolute; left: 400px; top: 80px; width: 110px; height: 36px; }
+    #covered, #overlay { position: absolute; left: 530px; top: 80px; width: 110px; height: 36px; }
+    #overlay { z-index: 2; background: #f4d7d7; }
+    #under-svg, #badge { position: absolute; left: 660px; top: 80px; width: 110px; height: 36px; }
+    #badge { z-index: 2; pointer-events: auto; }
+    #badge rect { pointer-events: auto; fill: #ccc; }
+    #quiet { position: absolute; left: 800px; top: 80px; width: 110px; height: 36px; }
+    #go { position: absolute; left: 240px; top: 140px; width: 110px; height: 36px; }
+    #clip-pane { position: absolute; left: 240px; top: 280px; width: 120px; height: 40px; overflow: hidden; }
+    #nested-wide { display: inline-block; width: 400px; height: 24px; }
+    #choice { position: absolute; left: 420px; top: 280px; width: 160px; height: 40px; display: block; }
+    #choice-text { display: block; width: 160px; height: 40px; }
+    #past-right { position: absolute; left: 1600px; top: 80px; width: 80px; height: 32px; background: #ddd; }
+    #below { position: absolute; left: 240px; top: 1800px; width: 120px; height: 32px; background: #ddd; }
+  </style>
+</head>
+<body>
+  <div id="readouts">
+    <p id="viewport-readout"></p>
+    <p id="scroll-readout"></p>
+    <p id="clicks">0</p>
+  </div>
+  <button id="ok" type="button"><span id="ok-label">Ready</span></button>
+  <button id="disabled" type="button" disabled>Off</button>
+  <button id="covered" type="button">Covered</button>
+  <div id="overlay"></div>
+  <button id="under-svg" type="button">Under</button>
+  <svg id="badge" class="mark" width="110" height="36">
+    <rect class="swatch" width="110" height="36"></rect>
+  </svg>
+  <button id="quiet" type="button" aria-disabled="true">Quiet</button>
+  <button id="go" type="button">Go</button>
+  <div id="clip-pane"><span id="nested-wide">Nested label</span></div>
+  <label id="choice"><span id="choice-text">Nested label</span></label>
+  <div id="past-right">Wide</div>
+  <div id="below">Below</div>
+  <div id="secret" hidden>Secret</div>
+  <script>
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    function paint() {
+      document.getElementById("viewport-readout").textContent =
+        window.innerWidth + "x" + window.innerHeight;
+      document.getElementById("scroll-readout").textContent =
+        Math.round(window.scrollX) + "," + Math.round(window.scrollY);
+    }
+    window.addEventListener("scroll", () => {
+      const root = document.documentElement;
+      root.dataset.moves = String(Number(root.dataset.moves || "0") + 1);
+      paint();
+    }, { passive: true });
+    window.addEventListener("resize", paint);
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.isTrusted) return;
+      const node = document.getElementById("clicks");
+      node.textContent = String(Number(node.textContent || "0") + 1);
+    }, true);
+    paint();
+    const params = new URLSearchParams(location.search);
+    const x = Number(params.get("x") || "0");
+    const y = Number(params.get("y") || "0");
+    if (x || y) window.scrollTo(x, y);
+  </script>
+</body>
+</html>

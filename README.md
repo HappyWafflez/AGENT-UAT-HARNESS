@@ -71,7 +71,7 @@ The command refuses a dirty tree or an existing branch. It checks the patch, app
 
 ## Scenario actions
 
-Each step has `id` and `do`.
+Each step has `id` and `do`. Optional `detail` is copied onto that step in the report.
 
 | Action | Fields | Notes |
 | --- | --- | --- |

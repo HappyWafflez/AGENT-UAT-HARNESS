@@ -164,6 +164,20 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   throw new Error(`unknown action ${action || "(blank)"}`);
 }
 
+function recorded(step, ok, ms, error) {
+  const row = {
+    id: step.id || "",
+    do: step.do,
+    ok,
+    ms,
+    error,
+  };
+  if (typeof step.detail === "string" && step.detail.trim()) {
+    row.detail = step.detail.trim();
+  }
+  return row;
+}
+
 export async function runScenario(page, scenario, options) {
   const startedAt = new Date().toISOString();
   const results = [];
@@ -175,30 +189,18 @@ export async function runScenario(page, scenario, options) {
           id: step.id || step.do,
           error: "write step blocked",
         };
-        results.push({ id: step.id || "", do: step.do, ok: false, ms: 0, error: failed.error });
+        results.push(recorded(step, false, 0, failed.error));
         break;
       }
     }
     const start = Date.now();
     try {
       await runStep(page, step, options);
-      results.push({
-        id: step.id || "",
-        do: step.do,
-        ok: true,
-        ms: Date.now() - start,
-        error: null,
-      });
+      results.push(recorded(step, true, Date.now() - start, null));
     } catch (error) {
       const message = redact(error instanceof Error ? error.message : String(error), options.secrets);
       failed = { id: step.id || step.do, error: message };
-      results.push({
-        id: step.id || "",
-        do: step.do,
-        ok: false,
-        ms: Date.now() - start,
-        error: message,
-      });
+      results.push(recorded(step, false, Date.now() - start, message));
       break;
     }
   }

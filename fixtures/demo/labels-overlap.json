@@ -1,0 +1,11 @@
+{
+  "name": "labels-overlap",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/labels.html" },
+    { "id": "visible", "do": "assertVisible", "selector": "#pile-a" },
+    { "id": "bounds", "do": "assertTextBounds", "selector": "svg#pile text" },
+    { "id": "overlap", "do": "assertNoOverlap", "selector": "svg#pile text" }
+  ]
+}

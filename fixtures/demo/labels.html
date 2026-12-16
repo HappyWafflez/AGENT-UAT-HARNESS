@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-moves="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Label bounds</title>
+  <style>
+    html { overflow-anchor: none; scroll-behavior: auto; scrollbar-width: none; }
+    body { margin: 0; font-family: sans-serif; }
+    #readouts { position: absolute; left: 16px; top: 16px; }
+    #readouts p { margin: 0; height: 18px; }
+    svg text { font-family: sans-serif; }
+    #fit { position: absolute; left: 40px; top: 48px; }
+    #clip { position: absolute; left: 40px; top: 140px; }
+    #pile { position: absolute; left: 360px; top: 140px; }
+  </style>
+</head>
+<body>
+  <div id="readouts">
+    <p id="viewport-readout"></p>
+    <p id="scroll-readout"></p>
+  </div>
+  <svg id="fit" width="280" height="64">
+    <g transform="translate(12, 40) scale(1.4)">
+      <text id="fit-a" x="0" y="0" font-size="16">Left</text>
+    </g>
+    <g transform="translate(150, 40) scale(1.4)">
+      <text id="fit-b" x="0" y="0" font-size="16">Right</text>
+    </g>
+  </svg>
+  <svg id="clip" width="90" height="80">
+    <g transform="scale(3)">
+      <text id="spill" x="8" y="18" font-size="14">Wide label</text>
+    </g>
+  </svg>
+  <svg id="pile" width="240" height="80">
+    <g transform="scale(2)">
+      <text id="pile-a" x="6" y="18" font-size="14">Alpha</text>
+      <text id="pile-b" x="16" y="18" font-size="14">Alpha</text>
+    </g>
+  </svg>
+  <script>
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    function paint() {
+      document.getElementById("viewport-readout").textContent =
+        window.innerWidth + "x" + window.innerHeight;
+      document.getElementById("scroll-readout").textContent =
+        Math.round(window.scrollX) + "," + Math.round(window.scrollY);
+    }
+    window.addEventListener("scroll", () => {
+      const root = document.documentElement;
+      root.dataset.moves = String(Number(root.dataset.moves || "0") + 1);
+      paint();
+    }, { passive: true });
+    paint();
+  </script>
+</body>
+</html>

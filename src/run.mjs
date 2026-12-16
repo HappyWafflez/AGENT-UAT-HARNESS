@@ -3,9 +3,12 @@ import path from "node:path";
 import {
   enabledProblem,
   hitProblem,
+  overlapProblem,
   pointerProblem,
+  probeLabels,
   probeTarget,
   scrollVertically,
+  textBoundsProblem,
   viewProblem,
 } from "./geometry.mjs";
 import { redact } from "./scenario.mjs";
@@ -64,6 +67,25 @@ async function inspect(page, selector, timeoutMs) {
       throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
     }
     if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
+async function inspectLabels(page, selector, timeoutMs) {
+  const target = requireSelector(selector);
+  const start = Date.now();
+  let last = `selector matched nothing: ${target}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeLabels, target);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && info.count > 0) return info;
     if (info && info.message) last = info.message;
     await sleep(100);
   }
@@ -137,6 +159,16 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   }
   if (action === "assertEnabled") {
     const problem = enabledProblem(await inspect(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertTextBounds") {
+    const problem = textBoundsProblem(await inspectLabels(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertNoOverlap") {
+    const problem = overlapProblem(await inspectLabels(page, step.selector, timeout));
     if (problem) throw new Error(problem);
     return;
   }

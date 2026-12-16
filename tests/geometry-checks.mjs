@@ -23,7 +23,7 @@ function browserPath() {
 }
 
 function headlessLines() {
-  const result = spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" });
+  const result = spawnSync("ps", ["-ww", "-eo", "pid=,args="], { encoding: "utf8" });
   return (result.stdout || "")
     .split("\n")
     .map((line) => line.trim())
@@ -111,6 +111,7 @@ async function main() {
     const nested = await runFixture(page, demo, "geometry-nested-clip.json", outputDir);
     assert.equal(nested.ok, false);
     assert.match(failedStep(nested).error, /clipped horizontally by div#clip-pane/);
+    assert.doesNotMatch(failedStep(nested).error, /NaN/);
 
     const overlay = await runFixture(page, demo, "geometry-overlay.json", outputDir);
     assert.equal(overlay.ok, false);
@@ -171,6 +172,48 @@ async function main() {
     assert.equal(state.scrollX, 80);
     assert.ok(state.scrollY > 0);
     assert.equal(state.clicks, "0");
+
+    const labels = await runFixture(page, demo, "labels-pass.json", outputDir);
+    assert.equal(labels.ok, true, JSON.stringify(labels.handoff));
+    const scaled = await page.evaluate(() => {
+      const el = document.querySelector("#fit-a");
+      const ctm = el.getScreenCTM();
+      return {
+        x: Math.hypot(ctm.a, ctm.b),
+        y: Math.hypot(ctm.c, ctm.d),
+        moves: document.documentElement.dataset.moves,
+        scrollX: Math.round(window.scrollX),
+        scrollY: Math.round(window.scrollY),
+      };
+    });
+    assert.ok(scaled.x > 1.2 && scaled.y > 1.2);
+    assert.equal(scaled.moves, "0");
+    assert.equal(scaled.scrollX, 0);
+    assert.equal(scaled.scrollY, 0);
+
+    const clip = await runFixture(page, demo, "labels-clip.json", outputDir);
+    assert.equal(clip.ok, false);
+    assert.equal(clip.steps.find((step) => step.id === "svg").ok, true);
+    assert.equal(clip.steps.find((step) => step.id === "visible").ok, true);
+    assert.match(failedStep(clip).error, /text#spill/);
+    assert.match(failedStep(clip).error, /svg#clip/);
+    assert.match(failedStep(clip).error, /after scale 3,3/);
+    assert.match(failedStep(clip).error, /clipped horizontally/);
+
+    const pile = await runFixture(page, demo, "labels-overlap.json", outputDir);
+    assert.equal(pile.ok, false);
+    assert.equal(pile.steps.find((step) => step.id === "visible").ok, true);
+    assert.equal(pile.steps.find((step) => step.id === "bounds").ok, true);
+    assert.match(failedStep(pile).error, /text#pile-a and text#pile-b overlap by/);
+    assert.match(failedStep(pile).error, /scale 2,2/);
+    const afterLabels = await page.evaluate(() => ({
+      moves: document.documentElement.dataset.moves,
+      scrollX: Math.round(window.scrollX),
+      scrollY: Math.round(window.scrollY),
+    }));
+    assert.equal(afterLabels.moves, "0");
+    assert.equal(afterLabels.scrollX, 0);
+    assert.equal(afterLabels.scrollY, 0);
   } catch (error) {
     failure = error;
   }
@@ -245,6 +288,48 @@ async function main() {
       await rm(demoDir, { recursive: true, force: true });
     }
 
+    const labelDir = await mkdtemp(path.join(tmpdir(), "uat-labels-"));
+    try {
+      const labelCli = await runNode([
+        "bin/uat.mjs",
+        "--demo",
+        "--scenario",
+        "fixtures/demo/labels-pass.json",
+        "--browser",
+        executable,
+        "--output",
+        labelDir,
+      ]);
+      assert.equal(labelCli.code, 0, labelCli.stderr || labelCli.stdout);
+      const labelReport = JSON.parse(await readFile(path.join(labelDir, "report.json"), "utf8"));
+      assert.equal(labelReport.ok, true);
+      assert.equal(labelReport.browserExited, true);
+
+      const labelFailDir = await mkdtemp(path.join(tmpdir(), "uat-labels-fail-"));
+      try {
+        const labelFail = await runNode([
+          "bin/uat.mjs",
+          "--demo",
+          "--scenario",
+          "fixtures/demo/labels-clip.json",
+          "--browser",
+          executable,
+          "--output",
+          labelFailDir,
+        ]);
+        assert.equal(labelFail.code, 1, labelFail.stderr || labelFail.stdout);
+        const labelFailReport = JSON.parse(await readFile(path.join(labelFailDir, "report.json"), "utf8"));
+        assert.equal(labelFailReport.ok, false);
+        assert.equal(labelFailReport.browserExited, true);
+        assert.match(labelFailReport.handoff.detail, /after scale 3,3/);
+        assert.match(labelFailReport.handoff.detail, /svg#clip/);
+      } finally {
+        await rm(labelFailDir, { recursive: true, force: true });
+      }
+    } finally {
+      await rm(labelDir, { recursive: true, force: true });
+    }
+
     const blockedDir = await mkdtemp(path.join(tmpdir(), "uat-blocked-"));
     try {
       const blocked = await runNode([
@@ -270,6 +355,7 @@ async function main() {
     await rm(cliDir, { recursive: true, force: true });
   }
 
+  await new Promise((resolve) => setTimeout(resolve, 400));
   const after = headlessLines();
   const started = after.filter((line) => !before.includes(line));
   if (started.length) {

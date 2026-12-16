@@ -95,6 +95,8 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertInView` | `selector` | No scroll. The box is fully inside the viewport and not clipped by a nested overflow ancestor |
 | `assertHit` | `selector` | No scroll. The element at the center is the target or a descendant |
 | `assertEnabled` | `selector` | No scroll. The control is not disabled or `aria-disabled` |
+| `assertTextBounds` | `selector` | No scroll. Rendered SVG text, including scaling, stays inside the viewport and every clipping ancestor |
+| `assertNoOverlap` | `selector` | No scroll. Pairwise rendered boxes of those labels do not overlap |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
 
@@ -140,6 +142,32 @@ These fixtures are expected to exit 1:
 | `fixtures/demo/geometry-click-disabled.json` | Disabled control blocks the pointer click |
 | `fixtures/demo/geometry-screenshot-refused.json` | Subject is outside the viewport |
 | `fixtures/demo/geometry-scroll-axis.json` | `axis` is not `"y"`, so nothing scrolls |
+
+## Label bounds
+
+`assertVisible` passes for a text node that has a box. `assertInView` on the SVG passes when that SVG's own box is on screen. Neither check measures the glyph box after scaling, so labels can overlap and paint past the SVG's hidden edge.
+
+`assertTextBounds` maps each label's local glyph box through its screen transform. The selector can be one text node or a container; a container checks its `text` descendants. The failure names the scale, the local box, the rendered box, and the clipping ancestor. `assertNoOverlap` compares those rendered boxes pairwise. Both steps only read the page.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/labels-pass.json \
+  --browser "$BROWSER_PATH" \
+  --output /tmp/uat-labels
+```
+
+```json
+{ "id": "bounds", "do": "assertTextBounds", "selector": "svg#fit text" }
+{ "id": "apart", "do": "assertNoOverlap", "selector": "svg#fit text" }
+```
+
+`fixtures/demo/labels-pass.json` is a scaled pair that stays inside the SVG and does not overlap. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/labels-clip.json` | The SVG and the text node are visible, and the scaled glyphs pass the hidden SVG edge |
+| `fixtures/demo/labels-overlap.json` | Each scaled label is inside the SVG, and the rendered boxes overlap |
 
 ## Limits
 

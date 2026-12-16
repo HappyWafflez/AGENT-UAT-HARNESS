@@ -1,0 +1,12 @@
+{
+  "name": "labels-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/labels.html" },
+    { "id": "bounds", "do": "assertTextBounds", "selector": "svg#fit text" },
+    { "id": "apart", "do": "assertNoOverlap", "selector": "svg#fit text" },
+    { "id": "scroll", "do": "assertText", "selector": "#scroll-readout", "text": "0,0" },
+    { "id": "moves", "do": "assertAttribute", "selector": "html", "name": "data-moves", "value": "0" }
+  ]
+}

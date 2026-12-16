@@ -1,0 +1,8 @@
+{
+  "name": "write-blocked",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/" },
+    { "id": "type", "do": "fill", "selector": "#name", "text": "nope" }
+  ]
+}

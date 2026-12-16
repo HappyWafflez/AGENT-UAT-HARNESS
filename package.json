@@ -1,0 +1,20 @@
+{
+  "name": "agent-uat-harness",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Serial browser acceptance runner with opt-in isolated writes and a reviewed patch handoff.",
+  "bin": {
+    "uat": "./bin/uat.mjs"
+  },
+  "scripts": {
+    "uat": "node bin/uat.mjs",
+    "demo": "node bin/uat.mjs --demo"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

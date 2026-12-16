@@ -1,0 +1,10 @@
+{
+  "name": "readonly",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/" },
+    { "id": "overview", "do": "assertText", "selector": "#heading", "text": "Overview" },
+    { "id": "library", "do": "goto", "path": "/#library" },
+    { "id": "library-heading", "do": "assertText", "selector": "#heading", "text": "Library" }
+  ]
+}

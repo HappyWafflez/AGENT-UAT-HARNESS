@@ -1,0 +1,7 @@
+{
+  "name": "contrast-pseudo",
+  "writes": false,
+  "steps": [
+    { "id": "pseudo", "do": "assertContrast", "selector": "a#open", "pseudo": "before" }
+  ]
+}

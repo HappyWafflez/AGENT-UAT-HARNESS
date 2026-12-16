@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { contrastProblem, contrastTarget, decodePng, probeContrast } from "./contrast.mjs";
 import {
   enabledProblem,
   hitProblem,
@@ -62,6 +63,24 @@ async function inspect(page, selector, timeoutMs) {
     let info;
     try {
       info = await page.evaluate(probeTarget, target);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
+async function inspectContrast(page, target, timeoutMs) {
+  const start = Date.now();
+  let last = `selector matched nothing: ${target.selector}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeContrast, target);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
@@ -169,6 +188,26 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   }
   if (action === "assertNoOverlap") {
     const problem = overlapProblem(await inspectLabels(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertContrast") {
+    const target = contrastTarget(step);
+    const info = await inspectContrast(page, target, timeout);
+    const samples = [];
+    for (const item of info.items || []) {
+      if (!item.clip) {
+        samples.push(null);
+        continue;
+      }
+      try {
+        const buffer = await page.screenshot({ clip: item.clip });
+        samples.push(decodePng(buffer));
+      } catch {
+        samples.push(null);
+      }
+    }
+    const problem = contrastProblem(info, samples);
     if (problem) throw new Error(problem);
     return;
   }

@@ -1,0 +1,9 @@
+{
+  "name": "contrast-gradient",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/contrast.html" },
+    { "id": "band", "do": "assertContrast", "selector": "#band" }
+  ]
+}

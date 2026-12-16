@@ -6,6 +6,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { closeBrowser, openBrowser } from "../src/browser.mjs";
+import {
+  aaMinimum,
+  compositePair,
+  contrastProblem,
+  contrastRatio,
+  contrastTarget,
+  imageKind,
+} from "../src/contrast.mjs";
 import { startDemo } from "../src/demo.mjs";
 import { runScenario } from "../src/run.mjs";
 import { loadScenario } from "../src/scenario.mjs";
@@ -79,7 +87,129 @@ async function pageState(page) {
   }));
 }
 
+function contrastInfo(items) {
+  return {
+    missing: false,
+    viewport: { width: 1280, height: 800 },
+    scroll: { x: 0, y: 0 },
+    items: items.map((item) => ({
+      name: "p#sample",
+      kind: "text",
+      hidden: false,
+      inactive: false,
+      badField: false,
+      noPlaceholder: false,
+      noText: false,
+      showingPlaceholder: false,
+      offscreen: false,
+      foregroundUnparsed: false,
+      textClip: false,
+      fontSize: 16,
+      fontWeight: 400,
+      front: null,
+      behind: null,
+      clip: { x: 0, y: 0, width: 8, height: 8 },
+      ...item,
+    })),
+  };
+}
+
+function solidLayer(label, color, image = "none") {
+  return {
+    label,
+    backgroundColor: color,
+    backgroundImage: image,
+    opacity: "1",
+    blend: "normal",
+    filter: "none",
+    backdrop: "none",
+    mask: "none",
+    backgroundClip: "border-box",
+    host: true,
+  };
+}
+
+function swatch(background, foreground, backgroundCount, foregroundCount) {
+  const pixels = [];
+  for (let index = 0; index < backgroundCount; index += 1) pixels.push([background, background, background, 255]);
+  for (let index = 0; index < foregroundCount; index += 1) pixels.push([foreground, foreground, foreground, 255]);
+  return { pixels };
+}
+
+function contrastMath() {
+  assert.equal(aaMinimum(16, 400), 4.5);
+  assert.equal(aaMinimum(24, 400), 3);
+  assert.equal(aaMinimum(19, 700), 3);
+  assert.equal(aaMinimum(19, 400), 4.5);
+  assert.equal(aaMinimum(18.66, 700), 3);
+  assert.equal(aaMinimum(18.65, 700), 4.5);
+  assert.equal(aaMinimum(18.66, 600), 4.5);
+  assert.ok(Math.abs(contrastRatio({ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }) - 21) < 0.01);
+  const faded = compositePair(
+    [
+      { backgroundColor: "rgb(255, 255, 255)", opacity: "0.35" },
+      { backgroundColor: "rgb(0, 0, 0)", opacity: "1" },
+    ],
+    { r: 0, g: 0, b: 0, a: 1 },
+  );
+  assert.ok(Math.abs(faded.background.r - 89.25) < 0.01);
+  assert.equal(imageKind("none"), "none");
+  assert.equal(imageKind("linear-gradient(#fff, #000)"), "gradient");
+  assert.equal(imageKind('url("data:image/svg+xml,a")'), "image");
+  assert.deepEqual(contrastTarget({ selector: " input#name::placeholder " }), {
+    selector: "input#name",
+    pseudo: "placeholder",
+  });
+  assert.throws(() => contrastTarget({ selector: "a#open", pseudo: "before" }), /pseudo must be placeholder/);
+  assert.throws(() => contrastTarget({ selector: "input::placeholder span" }), /must be the selector suffix/);
+
+  const pass = contrastProblem(
+    contrastInfo([{ foreground: "rgb(0, 0, 0)", layers: [solidLayer("p#sample", "rgb(255, 255, 255)")] }]),
+    [swatch(255, 0, 80, 16)],
+  );
+  assert.equal(pass, null);
+  const low = contrastProblem(
+    contrastInfo([{
+      name: "a#faint",
+      foreground: "rgb(154, 154, 154)",
+      layers: [solidLayer("a#faint", "rgb(255, 255, 255)")],
+    }]),
+    [swatch(255, 154, 80, 16)],
+  );
+  assert.match(low, /a#faint text contrast is \d+\.\d+:1 and AA needs 4\.50:1 at 16px weight 400/);
+  assert.doesNotMatch(low, /inconclusive/);
+  const gradient = contrastProblem(
+    contrastInfo([{
+      name: "div#band",
+      foreground: "rgb(0, 0, 0)",
+      layers: [solidLayer("div#band", "rgb(255, 255, 255)", "linear-gradient(#fff, #000)")],
+    }]),
+    [swatch(255, 0, 80, 16)],
+  );
+  assert.match(gradient, /inconclusive: gradient background on div#band/);
+  assert.doesNotMatch(gradient, /\d+\.\d+:1/);
+  const inactive = contrastProblem(
+    contrastInfo([{ name: "button#off", inactive: true, foreground: "rgb(255, 255, 255)", layers: [solidLayer("button#off", "rgb(11, 58, 130)")] }]),
+    [swatch(11, 255, 80, 16)],
+  );
+  assert.match(inactive, /button#off is inactive and was not measured/);
+  assert.doesNotMatch(inactive, /\d+\.\d+:1/);
+}
+
+function noRatio(error) {
+  assert.doesNotMatch(error, /\d+\.\d+:1/);
+}
+
+async function contrastState(page) {
+  return page.evaluate(() => ({
+    scrollX: Math.round(window.scrollX),
+    scrollY: Math.round(window.scrollY),
+    moves: document.documentElement.dataset.moves,
+  }));
+}
+
 async function main() {
+  contrastMath();
   const executable = browserPath();
   const before = headlessLines();
   const outputDir = await mkdtemp(path.join(tmpdir(), "uat-geometry-"));
@@ -214,6 +344,122 @@ async function main() {
     assert.equal(afterLabels.moves, "0");
     assert.equal(afterLabels.scrollX, 0);
     assert.equal(afterLabels.scrollY, 0);
+
+    const contrastPass = await runFixture(page, demo, "contrast-pass.json", outputDir);
+    assert.equal(contrastPass.ok, true, JSON.stringify(contrastPass.handoff));
+
+    const low = await runFixture(page, demo, "contrast-low.json", outputDir);
+    assert.equal(low.ok, false);
+    assert.match(failedStep(low).error, /a#faint text contrast is \d+\.\d+:1 and AA needs 4\.50:1/);
+    assert.doesNotMatch(failedStep(low).error, /inconclusive/);
+
+    const pale = await runFixture(page, demo, "contrast-button.json", outputDir);
+    assert.equal(pale.ok, false);
+    assert.match(failedStep(pale).error, /button#pale text contrast is \d+\.\d+:1 and AA needs 4\.50:1/);
+
+    const small = await runFixture(page, demo, "contrast-size.json", outputDir);
+    assert.equal(small.ok, false);
+    assert.match(failedStep(small).error, /AA needs 4\.50:1 at 16px weight 400/);
+    assert.doesNotMatch(failedStep(small).error, /AA needs 3\.00:1/);
+
+    const regular = await runFixture(page, demo, "contrast-weight.json", outputDir);
+    assert.equal(regular.ok, false);
+    assert.match(failedStep(regular).error, /AA needs 4\.50:1 at 19px weight 400/);
+
+    const hint = await runFixture(page, demo, "contrast-placeholder.json", outputDir);
+    assert.equal(hint.ok, false);
+    assert.match(failedStep(hint).error, /input#hint placeholder contrast is \d+\.\d+:1 and AA needs 4\.50:1/);
+
+    const showing = await runFixture(page, demo, "contrast-showing.json", outputDir);
+    assert.equal(showing.ok, false);
+    assert.match(failedStep(showing).error, /inconclusive: placeholder is showing/);
+    noRatio(failedStep(showing).error);
+
+    const gradient = await runFixture(page, demo, "contrast-gradient.json", outputDir);
+    assert.equal(gradient.ok, false);
+    assert.match(failedStep(gradient).error, /inconclusive: gradient background on div#band/);
+    noRatio(failedStep(gradient).error);
+
+    const image = await runFixture(page, demo, "contrast-image.json", outputDir);
+    assert.equal(image.ok, false);
+    assert.match(failedStep(image).error, /inconclusive: image background on div#photo/);
+    noRatio(failedStep(image).error);
+
+    const through = await runFixture(page, demo, "contrast-through.json", outputDir);
+    assert.equal(through.ok, false);
+    assert.match(failedStep(through).error, /inconclusive: gradient background shows through from div#wash/);
+    noRatio(failedStep(through).error);
+
+    const veil = await runFixture(page, demo, "contrast-veil.json", outputDir);
+    assert.equal(veil.ok, false);
+    assert.match(failedStep(veil).error, /inconclusive: painted pixels do not match the solid background/);
+    noRatio(failedStep(veil).error);
+
+    const faded = await runFixture(page, demo, "contrast-opacity.json", outputDir);
+    assert.equal(faded.ok, false);
+    assert.match(failedStep(faded).error, /text contrast is \d+\.\d+:1 and AA needs 4\.50:1/);
+    assert.match(failedStep(faded).error, /background 89,89,89/);
+    assert.doesNotMatch(failedStep(faded).error, /inconclusive/);
+
+    const ghost = await runFixture(page, demo, "contrast-semi.json", outputDir);
+    assert.equal(ghost.ok, false);
+    assert.match(failedStep(ghost).error, /foreground 128,128,128/);
+    assert.match(failedStep(ghost).error, /AA needs 4\.50:1/);
+    assert.doesNotMatch(failedStep(ghost).error, /21\.00:1/);
+    assert.doesNotMatch(failedStep(ghost).error, /inconclusive/);
+
+    const paper = await runFixture(page, demo, "contrast-wash.json", outputDir);
+    assert.equal(paper.ok, false);
+    assert.match(failedStep(paper).error, /background 209,209,209/);
+    assert.doesNotMatch(failedStep(paper).error, /21\.00:1/);
+    assert.doesNotMatch(failedStep(paper).error, /inconclusive/);
+
+    const soft = await runFixture(page, demo, "contrast-filter.json", outputDir);
+    assert.equal(soft.ok, false);
+    assert.match(failedStep(soft).error, /inconclusive: filter on p#soft/);
+    noRatio(failedStep(soft).error);
+
+    const mix = await runFixture(page, demo, "contrast-blend.json", outputDir);
+    assert.equal(mix.ok, false);
+    assert.match(failedStep(mix).error, /inconclusive: blend mode on p#mix/);
+    noRatio(failedStep(mix).error);
+
+    const glass = await runFixture(page, demo, "contrast-backdrop.json", outputDir);
+    assert.equal(glass.ok, false);
+    assert.match(failedStep(glass).error, /inconclusive: backdrop filter on p#glass/);
+    noRatio(failedStep(glass).error);
+
+    const open = await runFixture(page, demo, "contrast-open.json", outputDir);
+    assert.equal(open.ok, false);
+    assert.match(failedStep(open).error, /inconclusive: background is not an opaque solid/);
+    noRatio(failedStep(open).error);
+
+    const away = await runFixture(page, demo, "contrast-offscreen.json", outputDir);
+    assert.equal(away.ok, false);
+    assert.match(failedStep(away).error, /inconclusive: outside the viewport and was not scrolled/);
+    noRatio(failedStep(away).error);
+    const parked = await contrastState(page);
+    assert.equal(parked.scrollX, 0);
+    assert.equal(parked.scrollY, 0);
+    assert.equal(parked.moves, "0");
+
+    const inactive = await runFixture(page, demo, "contrast-inactive.json", outputDir);
+    assert.equal(inactive.ok, false);
+    assert.match(failedStep(inactive).error, /button#off is inactive and was not measured/);
+    noRatio(failedStep(inactive).error);
+
+    const quiet = await runFixture(page, demo, "contrast-aria.json", outputDir);
+    assert.equal(quiet.ok, false);
+    assert.match(failedStep(quiet).error, /button#quiet is inactive and was not measured/);
+    noRatio(failedStep(quiet).error);
+
+    const secret = await runFixture(page, demo, "contrast-hidden.json", outputDir);
+    assert.equal(secret.ok, false);
+    assert.match(failedStep(secret).error, /button#secret is hidden and was left unchanged/);
+
+    const pseudo = await runFixture(page, demo, "contrast-pseudo.json", outputDir);
+    assert.equal(pseudo.ok, false);
+    assert.match(failedStep(pseudo).error, /pseudo must be placeholder/);
   } catch (error) {
     failure = error;
   }
@@ -328,6 +574,69 @@ async function main() {
       }
     } finally {
       await rm(labelDir, { recursive: true, force: true });
+    }
+
+    const contrastDir = await mkdtemp(path.join(tmpdir(), "uat-contrast-"));
+    try {
+      const contrastCli = await runNode([
+        "bin/uat.mjs",
+        "--demo",
+        "--scenario",
+        "fixtures/demo/contrast-pass.json",
+        "--browser",
+        executable,
+        "--output",
+        contrastDir,
+      ]);
+      assert.equal(contrastCli.code, 0, contrastCli.stderr || contrastCli.stdout);
+      const contrastReport = JSON.parse(await readFile(path.join(contrastDir, "report.json"), "utf8"));
+      assert.equal(contrastReport.ok, true);
+      assert.equal(contrastReport.browserExited, true);
+
+      const contrastFailDir = await mkdtemp(path.join(tmpdir(), "uat-contrast-fail-"));
+      try {
+        const contrastFail = await runNode([
+          "bin/uat.mjs",
+          "--demo",
+          "--scenario",
+          "fixtures/demo/contrast-low.json",
+          "--browser",
+          executable,
+          "--output",
+          contrastFailDir,
+        ]);
+        assert.equal(contrastFail.code, 1, contrastFail.stderr || contrastFail.stdout);
+        const contrastFailReport = JSON.parse(await readFile(path.join(contrastFailDir, "report.json"), "utf8"));
+        assert.equal(contrastFailReport.ok, false);
+        assert.equal(contrastFailReport.browserExited, true);
+        assert.match(contrastFailReport.handoff.detail, /AA needs 4\.50:1/);
+
+        const contrastGrayDir = await mkdtemp(path.join(tmpdir(), "uat-contrast-gray-"));
+        try {
+          const contrastGray = await runNode([
+            "bin/uat.mjs",
+            "--demo",
+            "--scenario",
+            "fixtures/demo/contrast-gradient.json",
+            "--browser",
+            executable,
+            "--output",
+            contrastGrayDir,
+          ]);
+          assert.equal(contrastGray.code, 1, contrastGray.stderr || contrastGray.stdout);
+          const contrastGrayReport = JSON.parse(await readFile(path.join(contrastGrayDir, "report.json"), "utf8"));
+          assert.equal(contrastGrayReport.ok, false);
+          assert.equal(contrastGrayReport.browserExited, true);
+          assert.match(contrastGrayReport.handoff.detail, /inconclusive: gradient background on div#band/);
+          assert.doesNotMatch(contrastGrayReport.handoff.detail, /\d+\.\d+:1/);
+        } finally {
+          await rm(contrastGrayDir, { recursive: true, force: true });
+        }
+      } finally {
+        await rm(contrastFailDir, { recursive: true, force: true });
+      }
+    } finally {
+      await rm(contrastDir, { recursive: true, force: true });
     }
 
     const blockedDir = await mkdtemp(path.join(tmpdir(), "uat-blocked-"));

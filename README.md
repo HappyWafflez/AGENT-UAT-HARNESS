@@ -97,6 +97,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertEnabled` | `selector` | No scroll. The control is not disabled or `aria-disabled` |
 | `assertTextBounds` | `selector` | No scroll. Rendered SVG text, including scaling, stays inside the viewport and every clipping ancestor |
 | `assertNoOverlap` | `selector` | No scroll. Pairwise rendered boxes of those labels do not overlap |
+| `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
 
@@ -168,6 +169,60 @@ node bin/uat.mjs \
 | --- | --- |
 | `fixtures/demo/labels-clip.json` | The SVG and the text node are visible, and the scaled glyphs pass the hidden SVG edge |
 | `fixtures/demo/labels-overlap.json` | Each scaled label is inside the SVG, and the rendered boxes overlap |
+
+## Text contrast
+
+`assertVisible` does not read contrast. `assertContrast` is opt-in and only runs when a step asks for it. It reads the current computed color of each selected element that paints text. A container checks the elements inside it that have text of their own. `::placeholder` is a separate reading: end the selector with `::placeholder`, or set `"pseudo": "placeholder"` on an input or textarea.
+
+Solid backgrounds are composited from the element through its ancestors, including translucent colors and opacity. The ratio uses the flattened text pixel and the flattened background pixel. Normal text needs 4.5:1. Large text needs 3:1: 24px and up, or at least 18.66px with weight 700 or more. The scenario cannot lower that bar.
+
+An inconclusive reading fails the step. It does not report a ratio and it is not a pass. The check is inconclusive when it sees a gradient, an image, a filter, a blend mode, a backdrop filter, a mask, text filled from the background, a background that is not an opaque solid, or another element that shows through or paints over the text. A screenshot of the visible padding box, up to 120 by 48 CSS pixels from its top left, must agree with that solid pair. A color cluster is ignored when it is below the higher of 10 pixels and 8% of the sample, so glyph antialiasing does not decide the result. If the remaining pixels disagree, the step is inconclusive.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/contrast-pass.json \
+  --browser "$BROWSER_PATH" \
+  --output /tmp/uat-contrast
+```
+
+```json
+{ "id": "link", "do": "assertContrast", "selector": "a#open" }
+{ "id": "button", "do": "assertContrast", "selector": "button#save" }
+{ "id": "hint", "do": "assertContrast", "selector": "input#name", "pseudo": "placeholder" }
+{ "id": "note", "do": "assertContrast", "selector": "textarea#note::placeholder" }
+```
+
+`fixtures/demo/contrast-pass.json` passes: link, button, entered text, placeholder, composited translucent background, 24px text, and 19px bold text. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/contrast-low.json` | Link text is below 4.5:1 |
+| `fixtures/demo/contrast-button.json` | Button text is below 4.5:1 |
+| `fixtures/demo/contrast-size.json` | The same gray at 16px needs 4.5:1 |
+| `fixtures/demo/contrast-weight.json` | 19px text below weight 700 needs 4.5:1 |
+| `fixtures/demo/contrast-placeholder.json` | Placeholder text is below 4.5:1 |
+| `fixtures/demo/contrast-showing.json` | Empty field is showing its placeholder, so the value color is not measured |
+| `fixtures/demo/contrast-gradient.json` | Gradient background is inconclusive |
+| `fixtures/demo/contrast-image.json` | Image background is inconclusive |
+| `fixtures/demo/contrast-through.json` | A gradient behind the text shows through |
+| `fixtures/demo/contrast-veil.json` | Painted pixels do not match the solid background |
+| `fixtures/demo/contrast-opacity.json` | Opacity is composited and the result is below 4.5:1 |
+| `fixtures/demo/contrast-semi.json` | Translucent text is flattened before the ratio |
+| `fixtures/demo/contrast-wash.json` | A translucent background is flattened before the ratio |
+| `fixtures/demo/contrast-filter.json` | A filter is inconclusive |
+| `fixtures/demo/contrast-blend.json` | A blend mode is inconclusive |
+| `fixtures/demo/contrast-backdrop.json` | A backdrop filter is inconclusive |
+| `fixtures/demo/contrast-open.json` | A transparent canvas is not treated as white |
+| `fixtures/demo/contrast-offscreen.json` | The element is outside the viewport and is not scrolled |
+| `fixtures/demo/contrast-inactive.json` | An inactive control is not measured as passing |
+| `fixtures/demo/contrast-aria.json` | `aria-disabled` is not measured as passing |
+| `fixtures/demo/contrast-hidden.json` | Hidden text is left unchanged |
+| `fixtures/demo/contrast-pseudo.json` | `pseudo` must be `placeholder` |
+
+The step does not scroll, click, or change the page. Put the selector on the element that paints the text. An empty field shows its placeholder, so the value color is inconclusive until the field has a value or the step targets `::placeholder`. Disabled and `aria-disabled` controls are not measured; if every match is inactive, the step fails instead of passing. A pass is only the state the page is already in. Hover, focus, and visited colors are included only when the control is already in that state.
+
+These are outside the check: shadow DOM, iframes, text-shadow, box-shadow, outlines, generated content painted over the glyphs, and a `pointer-events: none` overlay that does not change the sampled pixels. A sample that disagrees with the composite is inconclusive, including a full-size overlay the hit test cannot see.
 
 ## Limits
 

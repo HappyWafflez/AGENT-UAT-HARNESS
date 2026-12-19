@@ -1,20 +1,29 @@
 # Acceptance runner
 
-Serial browser checks for a web target you already run. The only package dependency is `playwright-core`. Point it at a Chromium-family browser that is already installed. This project does not download a browser and does not install anything else.
+Serial browser checks for a web target you already run. The only package dependency is `playwright-core`. Point `--browser` at a Chromium-family browser that is already installed. Brave works when you pass that installed binary. This project does not download a browser and does not install anything else.
 
 Scenarios are JSON. Keep target-specific selectors, accounts, and addresses outside this repository.
 
-## Setup
+## Quick start
+
+Use a checkout that already contains `node_modules/playwright-core`. Node 20 or newer is required. Set `BROWSER` to the installed browser executable. The run is headless unless you pass `--headed true`.
 
 ```bash
-npm install
+node bin/uat.mjs --demo --browser "$BROWSER" --output /tmp/uat-demo
 ```
+
+The demo serves a neutral page on `127.0.0.1`, then checks navigation, both side panels, invalid and valid forms, creating a record, assigning a member, and reading that record back after reload. A pass exits 0 and writes `/tmp/uat-demo/report.json`. Confirm `browserExited` is true.
+
+A read-only demo, with no form edits:
 
 ```bash
-node bin/uat.mjs --demo --browser "$BROWSER_PATH" --output /tmp/uat-demo
+node bin/uat.mjs \
+  --demo \
+  --read-only \
+  --scenario fixtures/demo/readonly.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-readonly
 ```
-
-`BROWSER_PATH` is the executable on that machine. The demo serves a neutral page on `127.0.0.1`, then checks navigation, both side panels, invalid and valid forms, creating a record, assigning a member, and reading that record back after reload.
 
 ## Run a scenario
 
@@ -22,11 +31,37 @@ node bin/uat.mjs --demo --browser "$BROWSER_PATH" --output /tmp/uat-demo
 node bin/uat.mjs \
   --scenario /path/outside/this/repo/scenario.json \
   --base-url http://127.0.0.1:9 \
-  --browser "$BROWSER_PATH" \
+  --browser "$BROWSER" \
   --output /tmp/uat-out
 ```
 
-The process is headless. Steps run one at a time in a new browser context that is discarded when the run ends. The context opens at 1280×800. A `viewport` step changes that size for the steps after it. A passing run exits 0 and writes `report.json` plus any screenshots into `--output`. A failed assertion exits 1. Interrupt and terminate close the browser and exit 130 or 143.
+`--demo` starts the bundled page and does not need `--base-url`. A scenario outside this repository needs `--base-url` and does not use `--demo`. `--timeout` is the per-step limit in milliseconds and defaults to 15000.
+
+Steps run one at a time in a new browser context that is discarded when the run ends. The context opens at 1280×800. A `viewport` step changes that size for the steps after it. A passing run exits 0 and writes `report.json` plus any screenshots into `--output`. A failed assertion exits 1. Interrupt and terminate close the browser and exit 130 or 143.
+
+## Interactions
+
+Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `fill`, `select`, and `press` edit a form and are writes. A `click` with `"writes": true` is also a write, which is the form used for a submit button.
+
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis.
+
+A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
+
+## Evidence
+
+`--output` receives `report.json` and any screenshot files named by `screenshot` steps. Each step records `id`, `do`, `ok`, `ms`, and `error`. Optional `detail` on the step is copied into the report. A failed run also writes `handoff` with the step and the failure text. `browserExited` records whether the browser process was gone after close.
+
+A `screenshot` with `selector` captures that element and may scroll it into view. A `screenshot` with `subject` checks that the subject is fully in view, then captures the viewport without scrolling. `file` is a basename inside `--output`.
+
+## Cleanup
+
+The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
+
+```bash
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out
+```
+
+Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
 
 | Exit | Meaning |
 | --- | --- |
@@ -101,8 +136,6 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
 
-A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
-
 `fixtures/demo/readonly.json` is a read-only pass. `fixtures/demo/expect-failure.json` is expected to exit 1. `fixtures/demo/write-blocked.json` is refused because it edits a form without opting in.
 
 ## Geometry checks
@@ -111,7 +144,7 @@ A `click` with `"scroll": false` sends a real pointer click at the center and do
 node bin/uat.mjs \
   --demo \
   --scenario fixtures/demo/geometry-pass.json \
-  --browser "$BROWSER_PATH" \
+  --browser "$BROWSER" \
   --output /tmp/uat-geometry
 ```
 
@@ -154,7 +187,7 @@ These fixtures are expected to exit 1:
 node bin/uat.mjs \
   --demo \
   --scenario fixtures/demo/labels-pass.json \
-  --browser "$BROWSER_PATH" \
+  --browser "$BROWSER" \
   --output /tmp/uat-labels
 ```
 
@@ -182,7 +215,7 @@ An inconclusive reading fails the step. It does not report a ratio and it is not
 node bin/uat.mjs \
   --demo \
   --scenario fixtures/demo/contrast-pass.json \
-  --browser "$BROWSER_PATH" \
+  --browser "$BROWSER" \
   --output /tmp/uat-contrast
 ```
 
@@ -226,4 +259,4 @@ These are outside the check: shadow DOM, iframes, text-shadow, box-shadow, outli
 
 ## Limits
 
-The runner does not start, stop, or delete the target. It does not keep a signed-in profile. Screenshots and reports land only in `--output`. Put that directory outside this repository when the target is not the bundled demo.
+Put `--output` outside this repository when the target is not the bundled demo. Keep accounts and addresses out of committed scenarios. A `${NAME}` value in a write step is read from the environment and redacted in the report.

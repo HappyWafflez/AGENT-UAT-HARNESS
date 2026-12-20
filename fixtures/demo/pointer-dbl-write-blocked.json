@@ -1,0 +1,8 @@
+{
+  "name": "pointer-dbl-write-blocked",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "enlarge", "do": "doubleClick", "selector": "#stage", "writes": true }
+  ]
+}

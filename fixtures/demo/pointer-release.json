@@ -1,0 +1,8 @@
+{
+  "name": "pointer-release",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "drag", "do": "drag", "selector": "#gone", "by": { "dx": 24, "dy": 8 } }
+  ]
+}

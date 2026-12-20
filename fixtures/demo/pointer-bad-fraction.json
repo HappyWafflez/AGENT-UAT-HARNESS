@@ -1,0 +1,8 @@
+{
+  "name": "pointer-bad-fraction",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "drag", "do": "drag", "selector": "#stage", "from": { "x": 1.4, "y": 0.5 }, "by": { "dx": 10, "dy": 0 } }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "pointer-to",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "drag", "do": "drag", "selector": "#stage", "from": { "x": 0.2, "y": 0.4 }, "to": { "x": 0.8, "y": 0.6 } },
+    { "id": "released", "do": "assertText", "selector": "#held", "text": "no" },
+    { "id": "ups", "do": "assertText", "selector": "#ups", "text": "1" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "pointer-pass",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "in-view", "do": "assertInView", "selector": "#stage" },
+    { "id": "shift", "do": "drag", "selector": "#stage", "from": { "x": 0.25, "y": 0.5 }, "by": { "dx": 80, "dy": 0 } },
+    { "id": "shifted", "do": "assertText", "selector": "#shift", "text": "105,90" },
+    { "id": "orbit", "do": "drag", "selector": "#stage", "from": { "x": 0.5, "y": 0.5 }, "moves": [ { "dx": 36, "dy": 12 }, { "dx": 36, "dy": 12 }, { "dx": 24, "dy": 18 } ], "steps": 4 },
+    { "id": "orbited", "do": "assertText", "selector": "#orbit", "text": "176,42" },
+    { "id": "released", "do": "assertText", "selector": "#held", "text": "no" },
+    { "id": "ups", "do": "assertText", "selector": "#ups", "text": "2" },
+    { "id": "enlarge", "do": "doubleClick", "selector": "#stage" },
+    { "id": "enlarged", "do": "assertText", "selector": "#enlarged", "text": "yes" },
+    { "id": "dbl", "do": "assertText", "selector": "#dblclicks", "text": "1" },
+    { "id": "scroll", "do": "assertText", "selector": "#scroll-readout", "text": "0,0" },
+    { "id": "page-moves", "do": "assertAttribute", "selector": "html", "name": "data-moves", "value": "0" }
+  ]
+}

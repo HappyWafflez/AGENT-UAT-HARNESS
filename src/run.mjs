@@ -12,6 +12,14 @@ import {
   textBoundsProblem,
   viewProblem,
 } from "./geometry.mjs";
+import {
+  doubleClickPointer,
+  dragPlan,
+  dragPointer,
+  dragPoints,
+  pointInBox,
+  pressPoint,
+} from "./pointer.mjs";
 import { redact } from "./scenario.mjs";
 
 const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
@@ -55,14 +63,14 @@ function requireSelector(selector) {
   return selector;
 }
 
-async function inspect(page, selector, timeoutMs) {
+async function inspect(page, selector, timeoutMs, point) {
   const target = requireSelector(selector);
   const start = Date.now();
   let last = `selector matched nothing: ${target}`;
   while (Date.now() - start <= timeoutMs) {
     let info;
     try {
-      info = await page.evaluate(probeTarget, target);
+      info = await page.evaluate(probeTarget, point ? { selector: target, point } : target);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
@@ -72,6 +80,19 @@ async function inspect(page, selector, timeoutMs) {
     await sleep(100);
   }
   throw new Error(last);
+}
+
+function gestureProblem(info) {
+  return viewProblem(info) || hitProblem(info) || enabledProblem(info);
+}
+
+async function unchangedScroll(page, before) {
+  const after = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  if (Math.abs(after.x - before.x) > 0.5 || Math.abs(after.y - before.y) > 0.5) {
+    throw new Error(
+      `pointer gesture changed scroll from ${Math.round(before.x)},${Math.round(before.y)} to ${Math.round(after.x)},${Math.round(after.y)}`,
+    );
+  }
 }
 
 async function inspectContrast(page, target, timeoutMs) {
@@ -209,6 +230,33 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     }
     const problem = contrastProblem(info, samples);
     if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "drag") {
+    const plan = dragPlan(step);
+    const info = await inspect(page, step.selector, timeout);
+    const start = pointInBox(info.box, plan.from);
+    const aimed = await inspect(page, step.selector, timeout, start);
+    const problem = gestureProblem(aimed);
+    if (problem) throw new Error(problem);
+    const points = dragPoints(aimed.box, plan);
+    const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    await dragPointer(page, points, plan.steps);
+    const held = await page.evaluate(probeTarget, step.selector);
+    if (!held || held.missing) throw new Error(`selector matched nothing: ${step.selector}`);
+    await unchangedScroll(page, before);
+    return;
+  }
+  if (action === "doubleClick") {
+    const relative = pressPoint(step);
+    const info = await inspect(page, step.selector, timeout);
+    const start = pointInBox(info.box, relative);
+    const aimed = await inspect(page, step.selector, timeout, start);
+    const problem = gestureProblem(aimed);
+    if (problem) throw new Error(problem);
+    const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    await doubleClickPointer(page, start);
+    await unchangedScroll(page, before);
     return;
   }
   if (action === "click" && step.scroll === false) {

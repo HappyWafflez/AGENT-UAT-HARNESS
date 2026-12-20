@@ -1,7 +1,9 @@
 // Measurements for opt-in checks. These functions run in the page.
 // SVG className is an object, so labels use the tag and id only.
 
-export function probeTarget(selector) {
+export function probeTarget(input) {
+  const selector = typeof input === "string" ? input : input && input.selector;
+  const point = input && typeof input === "object" ? input.point : null;
   function clips(value) {
     return value === "hidden" || value === "auto" || value === "scroll" || value === "clip";
   }
@@ -126,7 +128,11 @@ export function probeTarget(selector) {
     x: Math.round(raw.left + raw.width / 2),
     y: Math.round(raw.top + raw.height / 2),
   };
-  const hit = document.elementFromPoint(center.x, center.y);
+  const hitAt = {
+    x: point && Number.isFinite(point.x) ? Math.round(point.x) : center.x,
+    y: point && Number.isFinite(point.y) ? Math.round(point.y) : center.y,
+  };
+  const hit = document.elementFromPoint(hitAt.x, hitAt.y);
   const inside = Boolean(hit) && (hit === el || el.contains(hit));
 
   return {
@@ -140,7 +146,7 @@ export function probeTarget(selector) {
     viewportEdges,
     ancestors,
     center,
-    hit: { label: labelOf(hit), inside },
+    hit: { label: labelOf(hit), inside, x: hitAt.x, y: hitAt.y },
   };
 }
 
@@ -205,7 +211,10 @@ export function hitProblem(info) {
   }
   if (info.hit.inside) return null;
   const top = info.hit.label || "nothing";
-  return `${info.label} is not the element at its center ${info.center.x},${info.center.y} (top element is ${top}; ${place(info)})`;
+  const atX = Number.isFinite(info.hit.x) ? info.hit.x : info.center.x;
+  const atY = Number.isFinite(info.hit.y) ? info.hit.y : info.center.y;
+  const where = atX === info.center.x && atY === info.center.y ? "its center" : "the press point";
+  return `${info.label} is not the element at ${where} ${atX},${atY} (top element is ${top}; ${place(info)})`;
 }
 
 export function enabledProblem(info) {

@@ -1,0 +1,10 @@
+{
+  "name": "pointer-at",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/pointer.html" },
+    { "id": "enlarge", "do": "doubleClick", "selector": "#stage", "at": { "x": 0.7, "y": 0.3 } },
+    { "id": "enlarged", "do": "assertText", "selector": "#enlarged", "text": "yes" },
+    { "id": "released", "do": "assertText", "selector": "#held", "text": "no" }
+  ]
+}

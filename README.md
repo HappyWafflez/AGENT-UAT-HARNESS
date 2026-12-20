@@ -41,11 +41,13 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 ## Interactions
 
-Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `fill`, `select`, and `press` edit a form and are writes. A `click` with `"writes": true` is also a write, which is the form used for a submit button.
+Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
 Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
+
+`drag` and `doubleClick` use that same pointer path. They do not scroll. They refuse unless the target is fully in view, enabled, and the element at the press point is the target or a descendant. A drag stays inside the target box.
 
 ## Evidence
 
@@ -58,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -74,7 +76,7 @@ The context is ephemeral: no profile is kept. On success, failure, and interrupt
 
 ## Read-only and opt-in writes
 
-`fill`, `select`, and `press` always change a form. A `click` changes the target only when that step sets `"writes": true` (use this for submit buttons). Other clicks stay available for navigation and for a control that only changes the page in the browser.
+`fill`, `select`, and `press` always change a form. A `click`, `drag`, or `doubleClick` changes the target only when that step sets `"writes": true` (use this for submit buttons, and for a drag or double-click that stores a change). Other clicks and view gestures stay available for navigation and for a control that only changes the page in the browser.
 
 Those write steps run only when both of these are true:
 
@@ -113,6 +115,8 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `goto` | `path` | Same origin as the base URL |
 | `reload` | | |
 | `click` | `selector`, optional `writes` | |
+| `drag` | `selector`, optional `from`, exactly one of `to`, `by`, or `moves`, optional `steps`, optional `writes` | No scroll. Relative `from` / `to` are fractions of the target box. `by` and delta `moves` are CSS pixels. Every point stays inside the target. The button is released if the step fails after the press |
+| `doubleClick` | `selector`, optional `at`, optional `writes` | No scroll. `at` is a fraction of the target box and defaults to the center |
 | `fill` | `selector`, `text` | Write. A value of `${NAME}` is read from the environment and redacted |
 | `select` | `selector`, `label` or `value` | Write |
 | `press` | `selector`, `key` | Write |
@@ -256,6 +260,43 @@ node bin/uat.mjs \
 The step does not scroll, click, or change the page. Put the selector on the element that paints the text. An empty field shows its placeholder, so the value color is inconclusive until the field has a value or the step targets `::placeholder`. Disabled and `aria-disabled` controls are not measured; if every match is inactive, the step fails instead of passing. A pass is only the state the page is already in. Hover, focus, and visited colors are included only when the control is already in that state.
 
 These are outside the check: shadow DOM, iframes, text-shadow, box-shadow, outlines, generated content painted over the glyphs, and a `pointer-events: none` overlay that does not change the sampled pixels. A sample that disagrees with the composite is inconclusive, including a full-size overlay the hit test cannot see.
+
+## Pointer gestures
+
+`drag` and `doubleClick` read the target box, press inside it, and leave the scroll position unchanged. `from`, `to`, and `at` use fractions from 0 to 1 of that box. The press is kept one CSS pixel inside the edge. `by` is one delta in CSS pixels. `moves` is a list of deltas or of relative points, which is the form used for an orbit. `steps` interpolates each move and defaults to 8.
+
+A drag that would leave the target is refused before the press. If the target disappears after the press, the step fails and the button is released. Mark `"writes": true` when the gesture changes stored data. A view-only drag or double-click can stay in a read-only scenario.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/pointer-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-pointer
+```
+
+```json
+{ "id": "shift", "do": "drag", "selector": "#stage", "from": { "x": 0.25, "y": 0.5 }, "by": { "dx": 80, "dy": 0 } }
+{ "id": "orbit", "do": "drag", "selector": "#stage", "from": { "x": 0.5, "y": 0.5 }, "moves": [ { "dx": 36, "dy": 12 }, { "dx": 36, "dy": 12 }, { "dx": 24, "dy": 18 } ] }
+{ "id": "place", "do": "drag", "selector": "#stage", "from": { "x": 0.2, "y": 0.4 }, "to": { "x": 0.8, "y": 0.6 } }
+{ "id": "enlarge", "do": "doubleClick", "selector": "#stage" }
+{ "id": "corner", "do": "doubleClick", "selector": "#stage", "at": { "x": 0.7, "y": 0.3 } }
+```
+
+`fixtures/demo/pointer-pass.json` passes: a delta drag, an orbit of three moves, a double-click, and an unchanged scroll. `fixtures/demo/pointer-to.json` drags to a relative point. `fixtures/demo/pointer-at.json` double-clicks at a relative point. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/pointer-overlay.json` | An overlay covers the press point |
+| `fixtures/demo/pointer-disabled.json` | The target has `aria-disabled` |
+| `fixtures/demo/pointer-offscreen.json` | The target is outside the viewport and is not scrolled |
+| `fixtures/demo/pointer-leave.json` | The drag would leave the target |
+| `fixtures/demo/pointer-release.json` | The target disappears after the press, and the button is released |
+| `fixtures/demo/pointer-dbl-overlay.json` | An overlay blocks the double-click |
+| `fixtures/demo/pointer-bad-fraction.json` | `from.x` is outside 0 to 1 |
+| `fixtures/demo/pointer-mode.json` | The drag names none of `to`, `by`, or `moves` |
+| `fixtures/demo/pointer-write-blocked.json` | A drag sets `writes` without a scenario opt-in |
+| `fixtures/demo/pointer-dbl-write-blocked.json` | A double-click sets `writes` without a scenario opt-in |
 
 ## Limits
 

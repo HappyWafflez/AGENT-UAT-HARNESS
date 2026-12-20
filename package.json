@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "Serial browser acceptance runner with opt-in geometry and contrast checks, isolated writes, and a reviewed patch handoff.",
+  "description": "Serial browser acceptance runner with opt-in geometry, contrast, and pointer checks, isolated writes, and a reviewed patch handoff.",
   "bin": {
     "uat": "./bin/uat.mjs"
   },
   "scripts": {
     "uat": "node bin/uat.mjs",
     "demo": "node bin/uat.mjs --demo",
-    "check:geometry": "node tests/geometry-checks.mjs"
+    "check:geometry": "node tests/geometry-checks.mjs",
+    "check:pointer": "node tests/pointer-checks.mjs"
   },
   "engines": {
     "node": ">=20"

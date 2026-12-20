@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-moves="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pointer gestures</title>
+  <style>
+    html { overflow-anchor: none; scroll-behavior: auto; scrollbar-width: none; }
+    body { margin: 0; width: 2400px; height: 1800px; position: relative; font: 16px/20px sans-serif; }
+    #readouts { position: absolute; left: 16px; top: 16px; width: 200px; }
+    #readouts p { margin: 0; height: 18px; }
+    canvas, #quiet, #gone { display: block; background: #e8eef6; }
+    #stage { position: absolute; left: 240px; top: 80px; }
+    #covered { position: absolute; left: 700px; top: 80px; }
+    #overlay { position: absolute; left: 700px; top: 80px; width: 220px; height: 160px; background: #f4d7d7; z-index: 2; }
+    #quiet { position: absolute; left: 240px; top: 280px; width: 220px; height: 80px; }
+    #gone { position: absolute; left: 500px; top: 280px; width: 220px; height: 80px; }
+    #past-right { position: absolute; left: 1600px; top: 80px; }
+  </style>
+</head>
+<body>
+  <div id="readouts">
+    <p id="viewport-readout"></p>
+    <p id="scroll-readout"></p>
+    <p id="downs">0</p>
+    <p id="moves">0</p>
+    <p id="ups">0</p>
+    <p id="clicks">0</p>
+    <p id="dblclicks">0</p>
+    <p id="orbit">0,0</p>
+    <p id="shift">0,0</p>
+    <p id="enlarged">no</p>
+    <p id="held">no</p>
+  </div>
+  <canvas id="stage" width="420" height="180"></canvas>
+  <canvas id="covered" width="220" height="160"></canvas>
+  <div id="overlay"></div>
+  <canvas id="quiet" width="220" height="80" aria-disabled="true"></canvas>
+  <canvas id="gone" width="220" height="80"></canvas>
+  <canvas id="past-right" width="160" height="80"></canvas>
+  <script>
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    const state = {
+      downs: 0,
+      moves: 0,
+      ups: 0,
+      clicks: 0,
+      dblclicks: 0,
+      orbitX: 0,
+      orbitY: 0,
+      shiftX: 0,
+      shiftY: 0,
+      enlarged: false,
+      held: false,
+      lastX: 0,
+      lastY: 0,
+    };
+    function paint() {
+      document.getElementById("viewport-readout").textContent =
+        window.innerWidth + "x" + window.innerHeight;
+      document.getElementById("scroll-readout").textContent =
+        Math.round(window.scrollX) + "," + Math.round(window.scrollY);
+      document.getElementById("downs").textContent = String(state.downs);
+      document.getElementById("moves").textContent = String(state.moves);
+      document.getElementById("ups").textContent = String(state.ups);
+      document.getElementById("clicks").textContent = String(state.clicks);
+      document.getElementById("dblclicks").textContent = String(state.dblclicks);
+      document.getElementById("orbit").textContent =
+        Math.round(state.orbitX) + "," + Math.round(state.orbitY);
+      document.getElementById("shift").textContent = state.shiftX + "," + state.shiftY;
+      document.getElementById("enlarged").textContent = state.enlarged ? "yes" : "no";
+      document.getElementById("held").textContent = state.held ? "yes" : "no";
+    }
+    function draw(canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#e8eef6";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#8aa0b8";
+      ctx.strokeRect(0.5, 0.5, canvas.width - 1, canvas.height - 1);
+    }
+    for (const canvas of document.querySelectorAll("canvas")) draw(canvas);
+    window.addEventListener("scroll", () => {
+      const root = document.documentElement;
+      root.dataset.moves = String(Number(root.dataset.moves || "0") + 1);
+      paint();
+    }, { passive: true });
+    window.addEventListener("resize", paint);
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.isTrusted) return;
+      state.downs += 1;
+      state.held = true;
+      state.lastX = event.clientX;
+      state.lastY = event.clientY;
+      const stage = document.getElementById("stage");
+      if (stage) {
+        const box = stage.getBoundingClientRect();
+        state.shiftX = Math.round(event.clientX - box.left);
+        state.shiftY = Math.round(event.clientY - box.top);
+      }
+      paint();
+    }, true);
+    document.addEventListener("pointermove", (event) => {
+      if (!event.isTrusted || !state.held) return;
+      state.moves += 1;
+      state.orbitX += event.clientX - state.lastX;
+      state.orbitY += event.clientY - state.lastY;
+      state.lastX = event.clientX;
+      state.lastY = event.clientY;
+      paint();
+    }, true);
+    document.addEventListener("pointerup", (event) => {
+      if (!event.isTrusted) return;
+      state.ups += 1;
+      state.held = false;
+      paint();
+    }, true);
+    document.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      state.clicks += 1;
+      paint();
+    }, true);
+    document.getElementById("stage").addEventListener("dblclick", (event) => {
+      if (!event.isTrusted) return;
+      state.dblclicks += 1;
+      state.enlarged = !state.enlarged;
+      paint();
+    });
+    document.getElementById("gone").addEventListener("pointerdown", () => {
+      document.getElementById("gone").remove();
+    });
+    paint();
+    const params = new URLSearchParams(location.search);
+    const x = Number(params.get("x") || "0");
+    const y = Number(params.get("y") || "0");
+    if (x || y) window.scrollTo(x, y);
+  </script>
+</body>
+</html>

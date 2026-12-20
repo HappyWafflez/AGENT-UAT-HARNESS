@@ -1,0 +1,9 @@
+{
+  "name": "wait-url-timeout",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/nav.html" },
+    { "id": "continue", "do": "click", "selector": "#continue" },
+    { "id": "missing", "do": "wait", "pathname": "/nav-missing.html", "timeoutMs": 1500 }
+  ]
+}

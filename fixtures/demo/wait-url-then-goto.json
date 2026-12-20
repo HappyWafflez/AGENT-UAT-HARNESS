@@ -1,0 +1,11 @@
+{
+  "name": "wait-url-then-goto",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/nav.html" },
+    { "id": "continue", "do": "click", "selector": "#continue" },
+    { "id": "landed", "do": "wait", "pathname": "/nav-home.html" },
+    { "id": "next", "do": "goto", "path": "/nav-next.html" },
+    { "id": "heading", "do": "assertText", "selector": "#heading", "text": "Next" }
+  ]
+}

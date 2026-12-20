@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Continue</title>
+</head>
+<body>
+  <h1 id="heading">Continue</h1>
+  <button id="continue" type="button">Continue</button>
+  <p id="state">idle</p>
+  <script>
+    document.getElementById("continue").addEventListener("click", () => {
+      document.getElementById("state").textContent = "pending";
+      setTimeout(() => {
+        location.href = "/nav-home.html";
+      }, 700);
+    });
+  </script>
+</body>
+</html>

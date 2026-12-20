@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "Serial browser acceptance runner with opt-in geometry, contrast, and pointer checks, isolated writes, and a reviewed patch handoff.",
+  "description": "Serial browser acceptance runner with opt-in geometry, contrast, pointer, and wait checks, isolated writes, and a reviewed patch handoff.",
   "bin": {
     "uat": "./bin/uat.mjs"
   },
@@ -11,7 +11,8 @@
     "uat": "node bin/uat.mjs",
     "demo": "node bin/uat.mjs --demo",
     "check:geometry": "node tests/geometry-checks.mjs",
-    "check:pointer": "node tests/pointer-checks.mjs"
+    "check:pointer": "node tests/pointer-checks.mjs",
+    "check:wait-text": "node tests/wait-text-checks.mjs"
   },
   "engines": {
     "node": ">=20"

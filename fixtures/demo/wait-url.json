@@ -1,0 +1,10 @@
+{
+  "name": "wait-url",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/nav.html" },
+    { "id": "continue", "do": "click", "selector": "#continue" },
+    { "id": "landed", "do": "wait", "pathname": "/nav-home.html" },
+    { "id": "heading", "do": "assertText", "selector": "#heading", "text": "Home" }
+  ]
+}

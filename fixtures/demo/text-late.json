@@ -1,0 +1,8 @@
+{
+  "name": "text-late",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/text-late.html" },
+    { "id": "ready", "do": "assertText", "selector": "#status", "text": "ready" }
+  ]
+}

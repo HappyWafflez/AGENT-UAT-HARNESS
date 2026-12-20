@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Late text</title>
+</head>
+<body>
+  <p id="status">waiting</p>
+  <script>
+    setTimeout(() => {
+      document.getElementById("status").textContent = "ready";
+    }, 400);
+  </script>
+</body>
+</html>

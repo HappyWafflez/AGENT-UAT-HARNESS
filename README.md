@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -120,15 +120,15 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `fill` | `selector`, `text` | Write. A value of `${NAME}` is read from the environment and redacted |
 | `select` | `selector`, `label` or `value` | Write |
 | `press` | `selector`, `key` | Write |
-| `assertText` | `selector`, `text` or `includes` or `oneOf` | |
+| `assertText` | `selector`, `text` or `includes` or `oneOf` | Polls until the text matches or the step timeout ends. The read uses that same timeout |
 | `assertVisible` / `assertHidden` | `selector` | |
 | `assertCount` | `selector`, `count` | |
 | `assertAttribute` | `selector`, `name`, `value` or `includes` or `excludes` | |
 | `assertChecked` | `selector`, `checked` | |
 | `assertValidation` | `selector` | The field's validation message is non-empty |
-| `assertUrl` | `pathname` or `includes` | |
+| `assertUrl` | `pathname` or `includes` | Polls until the URL matches or the step timeout ends |
 | `screenshot` | `file`, optional `selector` or `subject`, optional `settleMs` | `selector` captures that element and may scroll it into view. `subject` checks it is fully in view, then captures the viewport without scrolling. `file` is a basename |
-| `wait` | `ms` | At most 120000 |
+| `wait` | `ms`, or `pathname` or `includes` | `ms` sleeps for at most 120000. `pathname` or `includes` polls the URL until it matches or the step timeout ends, then waits for `domcontentloaded`. Do not combine `ms` with a URL field |
 | `viewport` | `width`, `height` | Integers. Width 320–3840, height 320–2160 |
 | `scroll` | `axis`, `selector` | `axis` must be `"y"`. Moves the document vertically and leaves the horizontal position unchanged |
 | `assertInView` | `selector` | No scroll. The box is fully inside the viewport and not clipped by a nested overflow ancestor |
@@ -141,6 +141,33 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
 
 `fixtures/demo/readonly.json` is a read-only pass. `fixtures/demo/expect-failure.json` is expected to exit 1. `fixtures/demo/write-blocked.json` is refused because it edits a form without opting in.
+
+## URL wait and text timeout
+
+A control can start a navigation after the click returns. Wait for the next URL before the following `goto` or assertion:
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/wait-url-then-goto.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-wait
+```
+
+```json
+{ "id": "continue", "do": "click", "selector": "#continue" }
+{ "id": "landed", "do": "wait", "pathname": "/nav-home.html" }
+{ "id": "next", "do": "goto", "path": "/nav-next.html" }
+```
+
+`includes` matches a substring of the full URL. `assertUrl` uses the same poll when the step is also an assertion. `fixtures/demo/wait-url.json` waits for the delayed page. `fixtures/demo/wait-url-includes.json` waits with `includes`. `fixtures/demo/text-late.json` waits for text that appears after load. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/wait-url-timeout.json` | The URL never reaches the named path before `timeoutMs` |
+| `fixtures/demo/wait-url-mixed.json` | `wait` names both `ms` and `pathname` |
+| `fixtures/demo/text-timeout.json` | The selector matches nothing, and the step ends at `timeoutMs` |
+| `fixtures/demo/text-missing.json` | The same missing selector, bounded by `--timeout` |
 
 ## Geometry checks
 
@@ -266,6 +293,18 @@ These are outside the check: shadow DOM, iframes, text-shadow, box-shadow, outli
 `drag` and `doubleClick` read the target box, press inside it, and leave the scroll position unchanged. `from`, `to`, and `at` use fractions from 0 to 1 of that box. The press is kept one CSS pixel inside the edge. `by` is one delta in CSS pixels. `moves` is a list of deltas or of relative points, which is the form used for an orbit. `steps` interpolates each move and defaults to 8.
 
 A drag that would leave the target is refused before the press. If the target disappears after the press, the step fails and the button is released. Mark `"writes": true` when the gesture changes stored data. A view-only drag or double-click can stay in a read-only scenario.
+
+The gesture still refuses a target that is not fully in view, including a box clipped by the viewport or by a nested overflow ancestor. It does not scroll. Put the target fully on screen with the existing `viewport` and `scroll` steps, then confirm it with `assertInView`. Aim the selector at the fully visible box. If an inner canvas is clipped by its wrapper, target the wrapper that is fully in view.
+
+```json
+{ "id": "size", "do": "viewport", "width": 1440, "height": 1200 }
+{ "id": "down", "do": "scroll", "axis": "y", "selector": "#stage" }
+{ "id": "seen", "do": "assertInView", "selector": "#stage" }
+{ "id": "shift", "do": "drag", "selector": "#stage", "from": { "x": 0.25, "y": 0.5 }, "by": { "dx": 80, "dy": 0 } }
+{ "id": "away", "do": "click", "selector": "#viewport-readout" }
+```
+
+After a drag or double-click the pointer stays at the last point. A hover name can remain until the pointer leaves that target. Move it with an existing step: `click` another element that is already in view, such as `#viewport-readout` on the pointer fixture. `fixtures/demo/pointer-offscreen.json` still exits 1 when the target is clipped by the viewport.
 
 ```bash
 node bin/uat.mjs \

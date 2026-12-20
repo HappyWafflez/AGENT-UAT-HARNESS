@@ -48,6 +48,25 @@ function sameOrigin(baseUrl, target) {
   return new URL(target).origin === new URL(baseUrl).origin;
 }
 
+function remainingMs(deadline) {
+  return Math.max(1, deadline - Date.now());
+}
+
+function urlProblem(page, step) {
+  const current = new URL(page.url());
+  if (step.pathname && current.pathname !== step.pathname) {
+    return `path was ${current.pathname}`;
+  }
+  if (typeof step.includes === "string" && !current.href.includes(step.includes)) {
+    return `url was ${current.pathname}`;
+  }
+  return true;
+}
+
+function wantsUrl(step) {
+  return Boolean(step.pathname) || typeof step.includes === "string";
+}
+
 function screenshotFile(name) {
   const base = path.basename(String(name || ""));
   if (!base || base !== name || !/^[\w.-]+$/.test(base)) {
@@ -164,6 +183,17 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     return;
   }
   if (action === "wait") {
+    const urlWait = wantsUrl(step);
+    const timed = step.ms !== undefined && step.ms !== null && step.ms !== "";
+    if (urlWait && timed) {
+      throw new Error("wait uses ms, or pathname or includes, not both");
+    }
+    if (urlWait) {
+      const deadline = Date.now() + timeout;
+      await until(async () => urlProblem(page, step), timeout);
+      await page.waitForLoadState("domcontentloaded", { timeout: remainingMs(deadline) });
+      return;
+    }
     const ms = Number(step.ms || 0);
     if (!Number.isFinite(ms) || ms < 0 || ms > 120000) {
       throw new Error("wait must be between 0 and 120000 ms");
@@ -293,8 +323,11 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     return;
   }
   if (action === "assertText") {
+    const deadline = Date.now() + timeout;
     await until(async () => {
-      const text = ((await page.locator(step.selector).first().innerText()) || "").trim();
+      const text = (
+        (await page.locator(step.selector).first().innerText({ timeout: remainingMs(deadline) })) || ""
+      ).trim();
       if (Array.isArray(step.oneOf)) return step.oneOf.includes(text) || `text was ${text}`;
       if (typeof step.includes === "string") {
         return text.includes(step.includes) || `text was ${text}`;
@@ -353,16 +386,7 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     return;
   }
   if (action === "assertUrl") {
-    await until(async () => {
-      const current = new URL(page.url());
-      if (step.pathname && current.pathname !== step.pathname) {
-        return `path was ${current.pathname}`;
-      }
-      if (typeof step.includes === "string" && !current.href.includes(step.includes)) {
-        return `url was ${current.pathname}`;
-      }
-      return true;
-    }, timeout);
+    await until(async () => urlProblem(page, step), timeout);
     return;
   }
   if (action === "screenshot") {

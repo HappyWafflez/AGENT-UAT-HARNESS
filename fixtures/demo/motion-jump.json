@@ -1,0 +1,8 @@
+{
+  "name": "motion-jump",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/motion.html?mode=jump" },
+    { "id": "track", "do": "assertMotion", "selector": "#label", "anchor": "#mark", "durationMs": 800, "intervalMs": 50, "maxStep": 8 }
+  ]
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    #mark, #label, #plain, #gone {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: #345;
+    }
+    #label, #plain, #gone { background: #a33; }
+  </style>
+</head>
+<body>
+  <div id="mark"></div>
+  <div id="label"></div>
+  <div id="plain"></div>
+  <div id="gone"></div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const mode = params.get("mode") || "follow";
+    const mark = document.getElementById("mark");
+    const label = document.getElementById("label");
+    const plain = document.getElementById("plain");
+    const gone = document.getElementById("gone");
+    let travel = 0;
+    function place() {
+      mark.style.left = 80 + travel + "px";
+      mark.style.top = "80px";
+      label.style.left = 80 + travel + "px";
+      label.style.top = mode === "jump" && travel >= 24 ? "140px" : "56px";
+      plain.style.left = 40 + (mode === "plain-jump" && travel >= 24 ? 48 : travel) + "px";
+      plain.style.top = "200px";
+      gone.style.left = "200px";
+      gone.style.top = "200px";
+    }
+    place();
+    const timer = setInterval(() => {
+      travel += 2;
+      if (mode === "vanish" && travel >= 16 && gone) gone.remove();
+      place();
+      if (travel >= 80) clearInterval(timer);
+    }, 40);
+  </script>
+</body>
+</html>

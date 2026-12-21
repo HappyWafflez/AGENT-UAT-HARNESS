@@ -1,0 +1,8 @@
+{
+  "name": "motion-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/motion.html" },
+    { "id": "track", "do": "assertMotion", "selector": "#absent", "durationMs": 200, "intervalMs": 50, "maxStep": 8 }
+  ]
+}

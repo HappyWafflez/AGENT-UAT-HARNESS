@@ -1,0 +1,8 @@
+{
+  "name": "motion-limit",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/motion.html" },
+    { "id": "track", "do": "assertMotion", "selector": "#label", "durationMs": 6000, "intervalMs": 50, "maxStep": 8 }
+  ]
+}

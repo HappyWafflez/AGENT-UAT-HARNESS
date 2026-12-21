@@ -1,0 +1,8 @@
+{
+  "name": "motion-vanish",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/motion.html?mode=vanish" },
+    { "id": "track", "do": "assertMotion", "selector": "#gone", "durationMs": 800, "intervalMs": 50, "maxStep": 8 }
+  ]
+}

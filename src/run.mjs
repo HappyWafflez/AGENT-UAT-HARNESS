@@ -20,6 +20,7 @@ import {
   pointInBox,
   pressPoint,
 } from "./pointer.mjs";
+import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
 import { redact } from "./scenario.mjs";
 
 const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
@@ -387,6 +388,38 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   }
   if (action === "assertUrl") {
     await until(async () => urlProblem(page, step), timeout);
+    return;
+  }
+  if (action === "assertMotion") {
+    const plan = motionPlan(step, timeout);
+    const samples = [];
+    const started = Date.now();
+    while (samples.length < plan.samples) {
+      let info;
+      try {
+        info = await page.evaluate(
+          probeMotion,
+          plan.anchor ? { selector: plan.selector, anchor: plan.anchor } : { selector: plan.selector },
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+      }
+      if (info && info.invalid) throw new Error("invalid selector");
+      if (!info || info.missing) {
+        const which = info && info.which === "anchor" ? "anchor" : "selector";
+        throw new Error(`${which} matched nothing: ${info && info.selector ? info.selector : plan.selector}`);
+      }
+      samples.push(info);
+      if (samples.length >= plan.samples) break;
+      const elapsed = Date.now() - started;
+      if (elapsed >= plan.durationMs) break;
+      await sleep(Math.min(plan.intervalMs, plan.durationMs - elapsed));
+    }
+    if (samples.length < 2) throw new Error("motion needs at least two samples");
+    const summary = motionSummary(samples, plan);
+    const problem = motionProblem(summary);
+    if (problem) throw new Error(`${problem}; ${motionDetail(summary)}`);
     return;
   }
   if (action === "screenshot") {

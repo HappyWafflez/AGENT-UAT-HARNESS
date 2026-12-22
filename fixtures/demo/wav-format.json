@@ -1,0 +1,7 @@
+{
+  "name": "wav-format",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/tone.wav", "sampleRate": 8000, "channels": 1, "bits": 16, "maxDurationMs": 250 }
+  ]
+}

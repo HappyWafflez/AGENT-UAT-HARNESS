@@ -1,0 +1,7 @@
+{
+  "name": "wav-silence",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/silence.wav", "sampleRate": 16000, "channels": 1, "bits": 16, "maxDurationMs": 250 }
+  ]
+}

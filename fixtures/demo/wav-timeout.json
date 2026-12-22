@@ -1,0 +1,7 @@
+{
+  "name": "wav-timeout",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/slow.wav", "maxDurationMs": 250, "timeoutMs": 150 }
+  ]
+}

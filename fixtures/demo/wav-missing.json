@@ -1,0 +1,7 @@
+{
+  "name": "wav-missing",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/absent.wav", "maxDurationMs": 250 }
+  ]
+}

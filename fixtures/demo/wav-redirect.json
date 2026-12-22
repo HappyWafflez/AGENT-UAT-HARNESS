@@ -1,0 +1,7 @@
+{
+  "name": "wav-redirect",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/redirect.wav", "maxDurationMs": 250 }
+  ]
+}

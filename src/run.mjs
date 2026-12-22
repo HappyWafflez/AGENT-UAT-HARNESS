@@ -22,6 +22,7 @@ import {
 } from "./pointer.mjs";
 import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
 import { redact } from "./scenario.mjs";
+import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
 
 const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
 
@@ -47,6 +48,70 @@ async function until(fn, timeoutMs) {
 
 function sameOrigin(baseUrl, target) {
   return new URL(target).origin === new URL(baseUrl).origin;
+}
+
+function wavTarget(baseUrl, path) {
+  let target;
+  try {
+    target = new URL(path, baseUrl);
+  } catch {
+    throw new Error("wav path is invalid");
+  }
+  if (target.protocol !== "http:" && target.protocol !== "https:") {
+    throw new Error("wav path must be http or https");
+  }
+  if (target.username || target.password) throw new Error("wav path must not include credentials");
+  if (!sameOrigin(baseUrl, target)) throw new Error("wav path left the configured origin");
+  return target;
+}
+
+async function readWavBytes(target, { maxBytes, timeoutMs }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(target.href, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    clearTimeout(timer);
+    if (error && error.name === "AbortError") throw new Error("wav fetch timed out");
+    throw new Error("wav fetch failed");
+  }
+  if (response.status >= 300 && response.status < 400) {
+    clearTimeout(timer);
+    throw new Error("wav fetch refused a redirect");
+  }
+  if (!response.ok) {
+    clearTimeout(timer);
+    throw new Error(`wav fetch status ${response.status}`);
+  }
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    clearTimeout(timer);
+    throw new Error("wav exceeds maxBytes");
+  }
+  if (!response.body) {
+    clearTimeout(timer);
+    throw new Error("wav fetch returned no body");
+  }
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      if (size > maxBytes) throw new Error("wav exceeds maxBytes");
+      chunks.push(Buffer.from(chunk));
+    }
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new Error("wav fetch timed out");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  return Buffer.concat(chunks, size);
 }
 
 function remainingMs(deadline) {
@@ -420,6 +485,15 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     const summary = motionSummary(samples, plan);
     const problem = motionProblem(summary);
     if (problem) throw new Error(`${problem}; ${motionDetail(summary)}`);
+    return;
+  }
+  if (action === "assertWav") {
+    const plan = wavPlan(step, timeout);
+    const target = wavTarget(baseUrl, plan.path);
+    const bytes = await readWavBytes(target, { maxBytes: plan.maxBytes, timeoutMs: timeout });
+    const parsed = parseWav(bytes);
+    const problem = wavProblem(parsed, plan);
+    if (problem) throw new Error(problem);
     return;
   }
   if (action === "screenshot") {

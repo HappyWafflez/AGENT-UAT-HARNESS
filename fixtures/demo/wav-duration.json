@@ -1,0 +1,7 @@
+{
+  "name": "wav-duration",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/long.wav", "sampleRate": 16000, "channels": 1, "bits": 16, "maxDurationMs": 200 }
+  ]
+}

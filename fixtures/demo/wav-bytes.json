@@ -1,0 +1,7 @@
+{
+  "name": "wav-bytes",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/tone.wav", "maxDurationMs": 250, "maxBytes": 64 }
+  ]
+}

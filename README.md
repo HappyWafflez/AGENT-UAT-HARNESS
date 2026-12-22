@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -128,6 +128,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertValidation` | `selector` | The field's validation message is non-empty |
 | `assertUrl` | `pathname` or `includes` | Polls until the URL matches or the step timeout ends |
 | `assertMotion` | `selector`, `durationMs`, `maxStep`, optional `anchor`, optional `intervalMs` | Samples the box center. With `anchor`, `maxStep` applies to the relative offset. Reports the peak step. Does not keep the sample list |
+| `assertWav` | `path`, `maxDurationMs`, optional `minDurationMs`, `sampleRate`, `channels`, `bits`, `maxBytes` | Same-origin GET of captured PCM WAV bytes. Refuses redirects and cross-origin paths. Checks format, duration, and non-silence. Constant DC is not sound. Does not play, record, or keep the bytes |
 | `screenshot` | `file`, optional `selector` or `subject`, optional `settleMs` | `selector` captures that element and may scroll it into view. `subject` checks it is fully in view, then captures the viewport without scrolling. `file` is a basename |
 | `wait` | `ms`, or `pathname` or `includes` | `ms` sleeps for at most 120000. `pathname` or `includes` polls the URL until it matches or the step timeout ends, then waits for `domcontentloaded`. Do not combine `ms` with a URL field |
 | `viewport` | `width`, `height` | Integers. Width 320–3840, height 320–2160 |
@@ -367,6 +368,36 @@ node bin/uat.mjs \
 | `fixtures/demo/motion-vanish.json` | The selector disappears during sampling |
 | `fixtures/demo/motion-limit.json` | `durationMs` is above 5000 |
 | `fixtures/demo/motion-samples.json` | The sample count would exceed 80 |
+
+## WAV bytes
+
+`assertWav` reads a same-origin path as a stream. It does not open an audio device. `path` stays on the configured origin. A redirect is refused. The fetch uses the step timeout. `maxBytes` defaults to 262144 and cannot exceed 1048576. `maxDurationMs` is required and cannot exceed 5000. The clip must be PCM, 8-bit or 16-bit. Silence and constant DC both fail. Errors name the path problem or the measured field. They do not repeat a full URL, and the report does not keep the WAV.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/wav-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-wav
+```
+
+```json
+{ "id": "clip", "do": "assertWav", "path": "/wav/tone.wav", "sampleRate": 16000, "channels": 1, "bits": 16, "minDurationMs": 150, "maxDurationMs": 250 }
+```
+
+`fixtures/demo/wav-pass.json` passes: a short generated tone with the named format and duration. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/wav-silence.json` | The samples are silent |
+| `fixtures/demo/wav-dc.json` | The samples are constant DC |
+| `fixtures/demo/wav-format.json` | The sample rate does not match |
+| `fixtures/demo/wav-duration.json` | The duration is above `maxDurationMs` |
+| `fixtures/demo/wav-redirect.json` | The path redirects |
+| `fixtures/demo/wav-cross.json` | The path leaves the configured origin |
+| `fixtures/demo/wav-bytes.json` | The body exceeds `maxBytes` |
+| `fixtures/demo/wav-missing.json` | The path returns 404 |
+| `fixtures/demo/wav-timeout.json` | The fetch exceeds the step timeout |
 
 ## Limits
 

@@ -1,0 +1,7 @@
+{
+  "name": "wav-cross",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "http://example.invalid/clip.wav", "maxDurationMs": 250 }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "wav-pass",
+  "writes": false,
+  "steps": [
+    { "id": "clip", "do": "assertWav", "path": "/wav/tone.wav", "sampleRate": 16000, "channels": 1, "bits": 16, "minDurationMs": 150, "maxDurationMs": 250 }
+  ]
+}

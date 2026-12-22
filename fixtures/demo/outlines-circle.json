@@ -1,0 +1,9 @@
+{
+  "name": "outlines-circle",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/outlines.html" },
+    { "id": "boxes", "do": "assertMinGap", "selector": "#near-seat, #near-mark" },
+    { "id": "painted", "do": "assertOutlineClearance", "selector": "#near-seat, #near-mark", "gap": 1 }
+  ]
+}

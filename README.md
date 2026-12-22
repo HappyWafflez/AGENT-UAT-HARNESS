@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -183,6 +183,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertNoOverlap` | `selector` | No scroll. Pairwise rendered boxes of those labels do not overlap |
 | `assertMinGap` | `selector`, optional `other`, optional `gap` | No scroll. Pairwise rendered screen boxes of visible HTML or SVG matches stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertConnectorClearance` | `selector`, `labels`, optional `gap`, optional `crossings` | No scroll. Transformed SVG `line` and `polyline` segments stay clear of visible HTML or SVG labels. `crossings: true` also refuses connector crossings. Shared endpoints are allowed |
+| `assertOutlineClearance` | `selector`, optional `other`, optional `gap` | No scroll. Painted SVG outlines, including stroke and screen transforms, stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -345,6 +346,39 @@ node bin/uat.mjs \
 | `fixtures/demo/connectors-labels-missing.json` | The labels selector matches nothing |
 | `fixtures/demo/connectors-gap-bad.json` | `gap` is negative |
 | `fixtures/demo/connectors-labels-omitted.json` | The step omits `labels` |
+
+## Painted outlines
+
+`assertMinGap` compares fill or border boxes. `assertConnectorClearance` compares a connector centerline with a label box. Neither measure includes stroke. A stroked line can sit less than 1px from a stroked label, and a polygon can overlap a circle’s painted edge, while those checks still pass.
+
+`assertOutlineClearance` is the opt-in painted check. It maps `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `line`, and `text` through the screen transform, then expands each outline by half the screen stroke width. A `g` checks those descendants. HTML matches use the border box. Mixed sets are allowed. Hidden matches are skipped. `gap` defaults to 0: painted outlines may touch, and overlap fails. `"gap": 1` refuses a painted gap under 1px. The failure names the pair, the painted overlap or gap, and both stroke widths. The step does not scroll.
+
+This check does not measure `path`, markers, filters, miter spikes, or square caps. An unfilled shape is treated as a painted silhouette. Ellipse outlines are sampled. A non-uniform stroke uses the larger screen scale.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/outlines-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-outlines
+```
+
+```json
+{ "id": "marks", "do": "assertOutlineClearance", "selector": "svg .mark, svg circle.seat", "gap": 1 }
+{ "id": "links", "do": "assertOutlineClearance", "selector": "svg .link", "other": "svg .note", "gap": 1 }
+```
+
+`fixtures/demo/outlines-pass.json` passes: separated stroked labels and lines, a circle and polygon with a clear painted gap, a scaled group, and mixed shapes. The same page still lets `assertMinGap` and `assertConnectorClearance` pass the close stroke cases. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/outlines-stroke.json` | Centerline clearance passes, and the painted stroke gap is under 1px |
+| `fixtures/demo/outlines-circle.json` | Fill boxes stay apart, and a polygon overlaps the circle’s painted edge |
+| `fixtures/demo/outlines-missing.json` | The selector matches nothing |
+| `fixtures/demo/outlines-invalid.json` | The selector is invalid |
+| `fixtures/demo/outlines-gap-bad.json` | `gap` is negative |
+| `fixtures/demo/outlines-path.json` | A `path` has no outline measurement |
+| `fixtures/demo/outlines-other-missing.json` | `other` matches nothing |
 
 ## Text contrast
 

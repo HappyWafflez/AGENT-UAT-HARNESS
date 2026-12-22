@@ -1,0 +1,14 @@
+{
+  "name": "outlines-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/outlines.html" },
+    { "id": "apart", "do": "assertOutlineClearance", "selector": "#apart-note, #apart-link", "gap": 8 },
+    { "id": "marks", "do": "assertOutlineClearance", "selector": "#clear-seat, #clear-mark", "gap": 8 },
+    { "id": "scaled", "do": "assertOutlineClearance", "selector": "#scaled-pair", "gap": 4 },
+    { "id": "mixed", "do": "assertOutlineClearance", "selector": "#mixed-seat, #mixed-mark, #mixed-label", "other": "#apart-note", "gap": 8 },
+    { "id": "boxes", "do": "assertMinGap", "selector": "#near-seat, #near-mark" },
+    { "id": "centerline", "do": "assertConnectorClearance", "selector": "#near-link", "labels": "#near-note" }
+  ]
+}

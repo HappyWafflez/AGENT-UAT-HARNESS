@@ -1,0 +1,8 @@
+{
+  "name": "outlines-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/outlines.html" },
+    { "id": "painted", "do": "assertOutlineClearance", "selector": "#absent" }
+  ]
+}

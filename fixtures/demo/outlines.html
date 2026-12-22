@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-moves="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Painted outlines</title>
+  <style>
+    html { overflow-anchor: none; scroll-behavior: auto; scrollbar-width: none; }
+    body { margin: 0; font-family: sans-serif; }
+    svg { position: absolute; overflow: visible; }
+    #near { left: 40px; top: 40px; }
+    #apart { left: 40px; top: 180px; }
+    #marks { left: 420px; top: 40px; }
+    #clear-marks { left: 420px; top: 180px; }
+    #scaled { left: 40px; top: 340px; }
+    #mixed { left: 420px; top: 340px; }
+    .note { fill: #f4efe4; stroke: #243044; stroke-width: 8; }
+    .link { fill: none; stroke: #243044; stroke-width: 8; }
+    .seat { fill: #d9e4f2; stroke: #243044; stroke-width: 10; }
+    .mark { fill: #efe3c8; stroke: #243044; stroke-width: 4; }
+    text { font-size: 16px; fill: #243044; stroke: #243044; stroke-width: 2; }
+  </style>
+</head>
+<body>
+  <svg id="near" width="340" height="120" viewBox="0 0 340 120">
+    <rect id="near-note" class="note" x="20" y="36" width="100" height="28"></rect>
+    <line id="near-link" class="link" x1="128.4" y1="50" x2="220" y2="50"></line>
+  </svg>
+  <svg id="apart" width="340" height="120" viewBox="0 0 340 120">
+    <rect id="apart-note" class="note" x="20" y="36" width="100" height="28"></rect>
+    <line id="apart-link" class="link" x1="148" y1="50" x2="240" y2="50"></line>
+  </svg>
+  <svg id="marks" width="280" height="120" viewBox="0 0 280 120">
+    <circle id="near-seat" class="seat" cx="60" cy="60" r="30"></circle>
+    <polygon id="near-mark" class="mark" points="92,48 118,60 92,72"></polygon>
+  </svg>
+  <svg id="clear-marks" width="280" height="120" viewBox="0 0 280 120">
+    <circle id="clear-seat" class="seat" cx="60" cy="60" r="30"></circle>
+    <polygon id="clear-mark" class="mark" points="112,48 138,60 112,72"></polygon>
+  </svg>
+  <svg id="scaled" width="340" height="140" viewBox="0 0 340 140">
+    <g id="scaled-pair" transform="translate(12 10) scale(1.5)">
+      <rect id="scaled-note" class="note" x="8" y="16" width="70" height="20"></rect>
+      <line id="scaled-link" class="link" x1="96" y1="26" x2="150" y2="26"></line>
+    </g>
+  </svg>
+  <svg id="mixed" width="280" height="140" viewBox="0 0 280 140">
+    <circle id="mixed-seat" class="seat" cx="54" cy="70" r="24"></circle>
+    <polygon id="mixed-mark" class="mark" points="96,58 122,70 96,82"></polygon>
+    <text id="mixed-label" x="150" y="76">Clear</text>
+  </svg>
+  <svg id="bad" width="80" height="40" viewBox="0 0 80 40" style="left: 760px; top: 40px;">
+    <path id="curve" d="M8 20 C 24 4, 48 36, 72 20" fill="none" stroke="#243044" stroke-width="4"></path>
+  </svg>
+</body>
+</html>

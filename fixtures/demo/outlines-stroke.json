@@ -1,0 +1,9 @@
+{
+  "name": "outlines-stroke",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/outlines.html" },
+    { "id": "centerline", "do": "assertConnectorClearance", "selector": "#near-link", "labels": "#near-note", "gap": 1 },
+    { "id": "painted", "do": "assertOutlineClearance", "selector": "#near-note, #near-link", "gap": 1 }
+  ]
+}

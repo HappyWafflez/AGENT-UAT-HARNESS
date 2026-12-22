@@ -1,0 +1,15 @@
+{
+  "name": "teardown-cleanup-fail",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/session.html?stuck=1" },
+    { "id": "name", "do": "fill", "selector": "#name", "text": "Fixture" },
+    { "id": "code", "do": "fill", "selector": "#code", "text": "${UAT_TEARDOWN_CODE}" },
+    { "id": "sign-in", "do": "click", "selector": "#sign-in", "writes": true },
+    { "id": "signed-in", "do": "assertText", "selector": "#session", "text": "Signed in" }
+  ],
+  "cleanup": [
+    { "id": "sign-out", "do": "click", "selector": "#sign-out", "writes": true },
+    { "id": "signed-out", "do": "assertText", "selector": "#session", "text": "Signed out", "timeoutMs": 400 }
+  ]
+}

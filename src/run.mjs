@@ -21,12 +21,11 @@ import {
   pressPoint,
 } from "./pointer.mjs";
 import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
+import { stepWrites } from "./cleanup.mjs";
 import { redact } from "./scenario.mjs";
 import { connectorPlan, connectorProblem, probeConnectors } from "./connectors.mjs";
 import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
-
-const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -586,13 +585,12 @@ function recorded(step, ok, ms, error) {
   return row;
 }
 
-export async function runScenario(page, scenario, options) {
-  const startedAt = new Date().toISOString();
+async function runSteps(page, steps, options, { cleanup = false } = {}) {
   const results = [];
   let failed = null;
-  for (const step of scenario.steps) {
-    if (WRITE_ACTIONS.has(String(step.do || "")) || step.writes === true) {
-      if (!scenario.writes || !options.loopback) {
+  for (const step of steps) {
+    if (stepWrites(step, cleanup)) {
+      if (!options.writes || !options.loopback) {
         failed = {
           id: step.id || step.do,
           error: "write step blocked",
@@ -612,20 +610,64 @@ export async function runScenario(page, scenario, options) {
       break;
     }
   }
+  return { results, failed };
+}
+
+function cleanupReport(cleanup) {
+  if (!cleanup) return null;
   return {
+    ok: cleanup.ok,
+    skipped: cleanup.skipped === true,
+    steps: cleanup.steps,
+    error: cleanup.error,
+  };
+}
+
+export async function runScenario(page, scenario, options) {
+  const startedAt = new Date().toISOString();
+  const runOptions = { ...options, writes: scenario.writes === true };
+  const main = await runSteps(page, scenario.steps, runOptions);
+  let cleanup = null;
+  if (Array.isArray(scenario.cleanup) && scenario.cleanup.length) {
+    if (options.cancelled && options.cancelled()) {
+      cleanup = {
+        ok: false,
+        skipped: true,
+        steps: [],
+        error: "cleanup skipped because the run was interrupted",
+      };
+    } else {
+      const ran = await runSteps(page, scenario.cleanup, runOptions, { cleanup: true });
+      cleanup = {
+        ok: !ran.failed,
+        skipped: false,
+        steps: ran.results,
+        error: ran.failed ? ran.failed.error : null,
+        failed: ran.failed,
+      };
+    }
+  }
+  const failed = main.failed;
+  const cleanupFailed = cleanup && !cleanup.ok ? cleanup : null;
+  const handoffFailure = failed || (cleanupFailed
+    ? { id: cleanupFailed.failed ? cleanupFailed.failed.id : "cleanup", error: cleanupFailed.error }
+    : null);
+  const report = {
     name: scenario.name,
-    ok: !failed,
+    ok: !failed && !cleanupFailed,
     writes: scenario.writes === true,
     startedAt,
     finishedAt: new Date().toISOString(),
-    steps: results,
-    handoff: failed
+    steps: main.results,
+    handoff: handoffFailure
       ? {
           status: "failed",
-          step: failed.id,
-          detail: failed.error,
+          step: handoffFailure.id,
+          detail: handoffFailure.error,
           patchApplied: false,
         }
       : null,
   };
+  if (cleanup) report.cleanup = cleanupReport(cleanup);
+  return report;
 }

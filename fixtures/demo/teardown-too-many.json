@@ -1,0 +1,18 @@
+{
+  "name": "teardown-too-many",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/session.html" }
+  ],
+  "cleanup": [
+    { "id": "sign-out", "do": "click", "selector": "#sign-out", "writes": true },
+    { "id": "a1", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a2", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a3", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a4", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a5", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a6", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a7", "do": "assertVisible", "selector": "#signed-out" },
+    { "id": "a8", "do": "assertVisible", "selector": "#signed-out" }
+  ]
+}

@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -68,11 +68,54 @@ Do not signal a browser that this run did not start. `report.json` is the record
 | Exit | Meaning |
 | --- | --- |
 | 0 | Every step passed and the browser process exited |
-| 1 | A step failed, startup was refused, or the browser was still running after close |
+| 1 | A step failed, cleanup failed, startup was refused, or the browser was still running after close |
 | 130 | Interrupted |
 | 143 | Terminated |
 
 The context is ephemeral: no profile is kept. On success, failure, and interrupt the runner closes the context, closes the browser, and checks that the browser process has exited. `report.json` records `browserExited`.
+
+## UI cleanup
+
+A scenario can opt in to bounded UI cleanup for a login created by that run. Cleanup uses the same disposable context, the same origin, and the same write guards. It does not read cookies, storage, or tokens, and it does not sign out by clearing a profile.
+
+```json
+{
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/session.html" },
+    { "id": "sign-in", "do": "click", "selector": "#sign-in", "writes": true }
+  ],
+  "cleanup": [
+    { "id": "sign-out", "do": "click", "selector": "#sign-out", "writes": true },
+    { "id": "signed-out", "do": "assertText", "selector": "#session", "text": "Signed out" }
+  ]
+}
+```
+
+`cleanup` is a list of at most 8 steps. It needs an ordinary sign-out `click` with `"writes": true` and a signed-out assertion (`assertText`, `assertVisible`, `assertHidden`, or `assertUrl`). `goto`, `reload`, and `wait` are allowed when the sign-out control is on another same-origin page. `fill`, `select`, `press`, and other actions are refused. A cleanup click is a write even if a main-step click would have been treated as navigation.
+
+Cleanup runs after the main steps, including after a failed step, and before the context is closed. The first failure stays in `handoff`. `report.json` records a separate `cleanup` result. A cleanup failure fails the run. If cleanup cannot confirm sign-out, the browser is still closed and the remaining session is reported. Interrupt and terminate skip cleanup and still close the browser. `--read-only` and a remote host refuse cleanup writes the same way they refuse other writes.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/teardown-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-teardown
+```
+
+Set `UAT_TEARDOWN_CODE` for that fixture. The fixture page starts signed out on each load. `fixtures/demo/teardown-pass.json` signs in, then signs out. `fixtures/demo/teardown-fail.json` fails a later assertion and still signs out. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/teardown-fail.json` | A main step failed. Cleanup still signs out |
+| `fixtures/demo/teardown-cleanup-fail.json` | Main steps passed, and sign-out did not leave the signed-out state |
+| `fixtures/demo/teardown-write-blocked.json` | Cleanup writes without a scenario opt-in |
+| `fixtures/demo/teardown-click-writes.json` | The cleanup click omitted `writes: true` |
+| `fixtures/demo/teardown-fill.json` | Cleanup used `fill` |
+| `fixtures/demo/teardown-off-origin.json` | Cleanup navigation left the configured origin |
+| `fixtures/demo/teardown-missing-assert.json` | Cleanup omitted the signed-out assertion |
+| `fixtures/demo/teardown-too-many.json` | Cleanup named more than 8 steps |
 
 ## Read-only and opt-in writes
 

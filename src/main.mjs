@@ -134,8 +134,9 @@ export async function main(argv) {
     const scenario = await loadScenario(path.resolve(scenarioFile));
     if (args.readOnly) scenario.writes = false;
     preflight(scenario, baseUrl);
-    const { steps, secrets } = resolveSecrets(scenario);
+    const { steps, cleanup, secrets } = resolveSecrets(scenario);
     scenario.steps = steps;
+    scenario.cleanup = cleanup;
     session.browser = await openBrowser({
       browserPath,
       headless: flag(args, "headed") !== "true",
@@ -146,6 +147,7 @@ export async function main(argv) {
       timeoutMs,
       loopback: isLoopback(baseUrl),
       secrets,
+      cancelled: () => Boolean(shuttingDown),
     });
     code = report.ok ? 0 : 1;
   } catch (error) {

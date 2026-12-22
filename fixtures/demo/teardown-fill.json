@@ -1,0 +1,12 @@
+{
+  "name": "teardown-fill",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/session.html" }
+  ],
+  "cleanup": [
+    { "id": "sign-out", "do": "click", "selector": "#sign-out", "writes": true },
+    { "id": "type", "do": "fill", "selector": "#name", "text": "nope" },
+    { "id": "signed-out", "do": "assertText", "selector": "#session", "text": "Signed out" }
+  ]
+}

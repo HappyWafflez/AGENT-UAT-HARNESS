@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Session fixture</title>
+  <style>
+    :root { color-scheme: light; font-family: sans-serif; }
+    body { margin: 16px; }
+    label { display: block; margin: 8px 0; }
+    #signed-in[hidden], #signed-out[hidden], #sign-out[hidden], #login[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Session fixture</h1>
+  <p id="session">Signed out</p>
+  <p id="signed-out">Signed out</p>
+  <div id="signed-in" hidden>
+    <p>Signed in as <span id="who"></span></p>
+    <button id="sign-out" type="button">Sign out</button>
+  </div>
+  <form id="login">
+    <label>Name <input id="name" name="name" autocomplete="off" /></label>
+    <label>Code <input id="code" name="code" autocomplete="off" /></label>
+    <button id="sign-in" type="submit">Sign in</button>
+  </form>
+  <p id="marker">Ready</p>
+  <script>
+    const KEY = "uat-session-fixture";
+    const login = document.getElementById("login");
+    const signedIn = document.getElementById("signed-in");
+    const signedOut = document.getElementById("signed-out");
+    const session = document.getElementById("session");
+    const who = document.getElementById("who");
+    const signOut = document.getElementById("sign-out");
+    const stuck = new URLSearchParams(location.search).get("stuck") === "1";
+
+    sessionStorage.removeItem(KEY);
+
+    function show() {
+      const name = sessionStorage.getItem(KEY) || "";
+      const active = Boolean(name);
+      login.hidden = active;
+      signedIn.hidden = !active;
+      signOut.hidden = !active;
+      signedOut.hidden = active;
+      session.textContent = active ? "Signed in" : "Signed out";
+      who.textContent = name;
+    }
+
+    login.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const code = document.getElementById("code").value.trim();
+      if (name === "Fixture" && code) {
+        sessionStorage.setItem(KEY, name);
+      }
+      show();
+    });
+
+    signOut.addEventListener("click", () => {
+      if (!stuck) sessionStorage.removeItem(KEY);
+      show();
+    });
+
+    show();
+  </script>
+</body>
+</html>

@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -138,6 +138,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertEnabled` | `selector` | No scroll. The control is not disabled or `aria-disabled` |
 | `assertTextBounds` | `selector` | No scroll. Rendered SVG text, including scaling, stays inside the viewport and every clipping ancestor |
 | `assertNoOverlap` | `selector` | No scroll. Pairwise rendered boxes of those labels do not overlap |
+| `assertMinGap` | `selector`, optional `other`, optional `gap` | No scroll. Pairwise rendered screen boxes of visible HTML or SVG matches stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -235,6 +236,41 @@ node bin/uat.mjs \
 | --- | --- |
 | `fixtures/demo/labels-clip.json` | The SVG and the text node are visible, and the scaled glyphs pass the hidden SVG edge |
 | `fixtures/demo/labels-overlap.json` | Each scaled label is inside the SVG, and the rendered boxes overlap |
+
+## Element spacing
+
+`assertTextBounds` and `assertNoOverlap` stay the label checks. They still measure SVG text, including a container's `text` descendants, and they still use the same pass and fail fixtures.
+
+`assertMinGap` is the generic group check. It reads each visible match as a rendered screen box in CSS pixels. HTML uses the border box after CSS transforms. SVG shapes, groups, and text use the local box mapped through the screen transform, so a scaled or rotated node is compared where it paints. Hidden matches are skipped. A selector that matches nothing, an invalid selector, a missing `other` match, fewer than two visible matches, a negative `gap`, and a non-numeric `gap` all fail. The default `gap` is 0: boxes may touch, and overlap fails. A larger `gap` is the minimum separation in CSS pixels, including a diagonal pair. The failure names the pair, the measured overlap or gap, both rendered boxes, the viewport, and the scroll position. The step does not scroll.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/spacing-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-spacing
+```
+
+```json
+{ "id": "cards", "do": "assertMinGap", "selector": ".card", "gap": 8 }
+{ "id": "marks", "do": "assertMinGap", "selector": "svg .mark", "other": "svg .note", "gap": 4 }
+```
+
+`fixtures/demo/spacing-pass.json` passes: HTML tiles, a scaled HTML tile, transformed SVG shapes, rotated SVG shapes, SVG groups, scaled SVG text, a mixed HTML and SVG pair, a hidden match that is skipped, two groups compared with `other`, and the existing label checks. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/spacing-overlap.json` | Two HTML tiles overlap |
+| `fixtures/demo/spacing-svg-overlap.json` | Two scaled SVG shapes overlap |
+| `fixtures/demo/spacing-close.json` | The HTML gap is 4px and the step needs 8px |
+| `fixtures/demo/spacing-touch.json` | Touching tiles fail a 1px gap |
+| `fixtures/demo/spacing-missing.json` | The selector matches nothing |
+| `fixtures/demo/spacing-invalid.json` | The selector is invalid |
+| `fixtures/demo/spacing-gap-bad.json` | `gap` is negative |
+| `fixtures/demo/spacing-one.json` | Only one visible match remains |
+| `fixtures/demo/spacing-other-missing.json` | `other` matches nothing |
+| `fixtures/demo/spacing-other-invalid.json` | `other` is invalid |
+| `fixtures/demo/spacing-selector-missing.json` | The step omits `selector` |
 
 ## Text contrast
 

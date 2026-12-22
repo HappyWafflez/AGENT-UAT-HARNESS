@@ -1,0 +1,8 @@
+{
+  "name": "spacing-overlap",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "lap", "do": "assertMinGap", "selector": ".html-lap" }
+  ]
+}

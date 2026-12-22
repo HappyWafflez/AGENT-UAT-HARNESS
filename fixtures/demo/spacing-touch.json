@@ -1,0 +1,8 @@
+{
+  "name": "spacing-touch",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "touch", "do": "assertMinGap", "selector": ".html-touch", "gap": 1 }
+  ]
+}

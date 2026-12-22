@@ -1,0 +1,24 @@
+{
+  "name": "spacing-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "html", "do": "assertMinGap", "selector": ".html-apart", "gap": 8 },
+    { "id": "near-ok", "do": "assertMinGap", "selector": ".html-near", "gap": 4 },
+    { "id": "touch", "do": "assertMinGap", "selector": ".html-touch" },
+    { "id": "tilt", "do": "assertMinGap", "selector": "#tilt, #chip", "gap": 8 },
+    { "id": "shapes", "do": "assertMinGap", "selector": ".svg-shape", "gap": 8 },
+    { "id": "spin", "do": "assertMinGap", "selector": ".svg-spin", "gap": 8 },
+    { "id": "groups", "do": "assertMinGap", "selector": ".svg-group", "gap": 8 },
+    { "id": "text", "do": "assertMinGap", "selector": ".svg-word", "gap": 8 },
+    { "id": "mixed", "do": "assertMinGap", "selector": "#chip, #dot", "gap": 8 },
+    { "id": "shown", "do": "assertMinGap", "selector": ".html-shown", "gap": 8 },
+    { "id": "groups-across", "do": "assertMinGap", "selector": ".pack-left", "other": ".pack-right", "gap": 8 },
+    { "id": "labels", "do": "goto", "path": "/labels.html" },
+    { "id": "bounds", "do": "assertTextBounds", "selector": "svg#fit text" },
+    { "id": "apart", "do": "assertNoOverlap", "selector": "svg#fit text" },
+    { "id": "scroll", "do": "assertText", "selector": "#scroll-readout", "text": "0,0" },
+    { "id": "moves", "do": "assertAttribute", "selector": "html", "name": "data-moves", "value": "0" }
+  ]
+}

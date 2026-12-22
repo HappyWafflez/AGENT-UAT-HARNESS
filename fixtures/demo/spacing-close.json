@@ -1,0 +1,8 @@
+{
+  "name": "spacing-close",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "near", "do": "assertMinGap", "selector": ".html-near", "gap": 8 }
+  ]
+}

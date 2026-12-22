@@ -1,0 +1,8 @@
+{
+  "name": "spacing-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "gap", "do": "assertMinGap", "selector": "#absent", "timeoutMs": 400 }
+  ]
+}

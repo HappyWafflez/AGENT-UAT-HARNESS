@@ -1,0 +1,8 @@
+{
+  "name": "spacing-invalid",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/spacing.html" },
+    { "id": "gap", "do": "assertMinGap", "selector": ":::bad" }
+  ]
+}

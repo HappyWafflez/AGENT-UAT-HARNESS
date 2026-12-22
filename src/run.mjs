@@ -22,6 +22,7 @@ import {
 } from "./pointer.mjs";
 import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
 import { redact } from "./scenario.mjs";
+import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
 
 const WRITE_ACTIONS = new Set(["fill", "select", "press"]);
@@ -217,6 +218,26 @@ async function inspectLabels(page, selector, timeoutMs) {
   throw new Error(last);
 }
 
+async function inspectSpacing(page, plan, timeoutMs) {
+  const start = Date.now();
+  let last = `selector matched nothing: ${plan.selector}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeSpacing, { selector: plan.selector, other: plan.other });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && info.invalid) throw new Error("invalid selector");
+    if (info && info.tooMany) return info;
+    if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
 function viewportSize(step) {
   const width = Number(step.width);
   const height = Number(step.height);
@@ -305,6 +326,13 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   }
   if (action === "assertNoOverlap") {
     const problem = overlapProblem(await inspectLabels(page, step.selector, timeout));
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertMinGap") {
+    const plan = spacingPlan(step);
+    const info = await inspectSpacing(page, plan, timeout);
+    const problem = spacingProblem(info, plan);
     if (problem) throw new Error(problem);
     return;
   }

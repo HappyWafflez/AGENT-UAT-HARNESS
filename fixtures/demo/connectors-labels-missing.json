@@ -1,0 +1,8 @@
+{
+  "name": "connectors-labels-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/connectors.html" },
+    { "id": "clear", "do": "assertConnectorClearance", "selector": ".clear-line", "labels": "#absent", "timeoutMs": 400 }
+  ]
+}

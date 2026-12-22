@@ -1,0 +1,8 @@
+{
+  "name": "connectors-gap-bad",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/connectors.html" },
+    { "id": "clear", "do": "assertConnectorClearance", "selector": ".clear-line", "labels": ".label-pair", "gap": -2 }
+  ]
+}

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-moves="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Connector clearance</title>
+  <style>
+    html { overflow-anchor: none; scroll-behavior: auto; scrollbar-width: none; }
+    body { margin: 0; font-family: sans-serif; }
+    #readouts { position: absolute; left: 16px; top: 16px; }
+    #readouts p { margin: 0; height: 18px; }
+    .note { position: absolute; width: 80px; height: 28px; background: #efe3c8; }
+    #note-a { left: 80px; top: 80px; }
+    #note-b { left: 280px; top: 80px; }
+    #html-note { left: 80px; top: 280px; }
+    svg { position: absolute; left: 0; top: 0; }
+    svg text { font-family: sans-serif; font-size: 16px; }
+    line, polyline { fill: none; stroke: #345; stroke-width: 2; }
+    #gone { display: none; }
+  </style>
+</head>
+<body>
+  <div id="readouts">
+    <p id="viewport-readout"></p>
+    <p id="scroll-readout"></p>
+  </div>
+  <div id="note-a" class="note label-pair"></div>
+  <div id="note-b" class="note label-pair"></div>
+  <div id="html-note" class="note html-label"></div>
+  <svg id="stage" width="640" height="420">
+    <line id="miss-diag" class="clear-line" x1="40" y1="120" x2="90" y2="40"></line>
+    <line id="clear-line" class="clear-line" x1="180" y1="150" x2="250" y2="150"></line>
+    <g transform="translate(12, 8) scale(1.1)">
+      <line id="scaled-clear" class="clear-line" x1="200" y1="170" x2="260" y2="190"></line>
+    </g>
+    <line id="join-a" class="join-line" x1="40" y1="200" x2="120" y2="200"></line>
+    <line id="join-b" class="join-line" x1="120" y1="200" x2="120" y2="250"></line>
+    <line id="diag-a" class="diag-cross" x1="360" y1="200" x2="460" y2="100"></line>
+    <line id="diag-b" class="diag-cross" x1="430" y1="210" x2="500" y2="140"></line>
+    <line id="through" class="through-line" x1="70" y1="70" x2="170" y2="120"></line>
+    <polyline id="html-through" class="html-line" points="70,270 120,294 170,270"></polyline>
+    <line id="cross-a" class="cross-line" x1="360" y1="250" x2="480" y2="330"></line>
+    <line id="cross-b" class="cross-line" x1="360" y1="330" x2="480" y2="250"></line>
+    <line id="gone" class="clear-line" x1="70" y1="70" x2="170" y2="120"></line>
+    <text id="svg-note" class="svg-label" x="280" y="250">Note</text>
+  </svg>
+  <script>
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    function paint() {
+      document.getElementById("viewport-readout").textContent =
+        window.innerWidth + "x" + window.innerHeight;
+      document.getElementById("scroll-readout").textContent =
+        Math.round(window.scrollX) + "," + Math.round(window.scrollY);
+    }
+    window.addEventListener("scroll", () => {
+      const root = document.documentElement;
+      root.dataset.moves = String(Number(root.dataset.moves || "0") + 1);
+      paint();
+    }, { passive: true });
+    paint();
+  </script>
+</body>
+</html>

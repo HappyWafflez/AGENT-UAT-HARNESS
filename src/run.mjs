@@ -22,6 +22,7 @@ import {
 } from "./pointer.mjs";
 import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
 import { redact } from "./scenario.mjs";
+import { connectorPlan, connectorProblem, probeConnectors } from "./connectors.mjs";
 import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
 
@@ -218,6 +219,26 @@ async function inspectLabels(page, selector, timeoutMs) {
   throw new Error(last);
 }
 
+async function inspectConnectors(page, plan, timeoutMs) {
+  const start = Date.now();
+  let last = `selector matched nothing: ${plan.selector}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeConnectors, { selector: plan.selector, labels: plan.labels });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && info.invalid) throw new Error("invalid selector");
+    if (info && (info.tooMany || info.tooManySegments)) return info;
+    if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
 async function inspectSpacing(page, plan, timeoutMs) {
   const start = Date.now();
   let last = `selector matched nothing: ${plan.selector}`;
@@ -333,6 +354,13 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     const plan = spacingPlan(step);
     const info = await inspectSpacing(page, plan, timeout);
     const problem = spacingProblem(info, plan);
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertConnectorClearance") {
+    const plan = connectorPlan(step);
+    const info = await inspectConnectors(page, plan, timeout);
+    const problem = connectorProblem(info, plan);
     if (problem) throw new Error(problem);
     return;
   }

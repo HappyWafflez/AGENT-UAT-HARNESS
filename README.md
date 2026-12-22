@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -139,6 +139,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertTextBounds` | `selector` | No scroll. Rendered SVG text, including scaling, stays inside the viewport and every clipping ancestor |
 | `assertNoOverlap` | `selector` | No scroll. Pairwise rendered boxes of those labels do not overlap |
 | `assertMinGap` | `selector`, optional `other`, optional `gap` | No scroll. Pairwise rendered screen boxes of visible HTML or SVG matches stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
+| `assertConnectorClearance` | `selector`, `labels`, optional `gap`, optional `crossings` | No scroll. Transformed SVG `line` and `polyline` segments stay clear of visible HTML or SVG labels. `crossings: true` also refuses connector crossings. Shared endpoints are allowed |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -271,6 +272,36 @@ node bin/uat.mjs \
 | `fixtures/demo/spacing-other-missing.json` | `other` matches nothing |
 | `fixtures/demo/spacing-other-invalid.json` | `other` is invalid |
 | `fixtures/demo/spacing-selector-missing.json` | The step omits `selector` |
+
+## Connector clearance
+
+`assertMinGap` and `assertNoOverlap` compare boxes. A diagonal connector can miss a label, or miss another connector, even when those boxes overlap. `assertConnectorClearance` maps each SVG `line` or `polyline` segment through its screen transform and tests that segment against the rendered label box. A container checks its `line` and `polyline` descendants. Hidden matches are skipped. `gap` defaults to 0. `crossings: true` also fails a proper crossing. Two connectors that only meet at a shared endpoint pass. The failure names the connector, the segment index, the label or the other connector, and the measured point or distance.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/connectors-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-connectors
+```
+
+```json
+{ "id": "links", "do": "assertConnectorClearance", "selector": "svg .link", "labels": ".note, svg text", "gap": 4 }
+{ "id": "cross", "do": "assertConnectorClearance", "selector": "svg .link", "labels": ".note", "crossings": true }
+```
+
+`fixtures/demo/connectors-pass.json` passes: a diagonal line whose box overlaps a label but whose segment misses it, a scaled clear line, joined connectors that share an endpoint, and diagonal connectors whose boxes overlap without a crossing. Label gaps on that page still pass. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/connectors-through.json` | Label boxes stay apart, and a diagonal line passes through a label |
+| `fixtures/demo/connectors-html.json` | A polyline segment passes through an HTML label |
+| `fixtures/demo/connectors-cross.json` | Label boxes stay apart, and two connectors cross |
+| `fixtures/demo/connectors-missing.json` | The connector selector matches nothing |
+| `fixtures/demo/connectors-invalid.json` | The connector selector is invalid |
+| `fixtures/demo/connectors-labels-missing.json` | The labels selector matches nothing |
+| `fixtures/demo/connectors-gap-bad.json` | `gap` is negative |
+| `fixtures/demo/connectors-labels-omitted.json` | The step omits `labels` |
 
 ## Text contrast
 

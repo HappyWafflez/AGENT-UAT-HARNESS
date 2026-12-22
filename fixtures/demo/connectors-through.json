@@ -1,0 +1,9 @@
+{
+  "name": "connectors-through",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/connectors.html" },
+    { "id": "labels", "do": "assertMinGap", "selector": ".label-pair", "gap": 8 },
+    { "id": "clear", "do": "assertConnectorClearance", "selector": "#through", "labels": "#note-a" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "connectors-invalid",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/connectors.html" },
+    { "id": "clear", "do": "assertConnectorClearance", "selector": ":::bad", "labels": ".label-pair" }
+  ]
+}

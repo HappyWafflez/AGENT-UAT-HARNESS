@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, `assertCircleInside`, `assertRectInside`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, `assertCircleInside`, `assertRectInside`, `assertSvgPaintOrder`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside /tmp/uat-paint-order
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -186,6 +186,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertOutlineClearance` | `selector`, optional `other`, optional `gap` | No scroll. Painted SVG outlines, including stroke and screen transforms, stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertCircleInside` | `selector`, `polygon`, optional `inset` | No scroll. Each visible SVG circle stays inside a filled polygon with at least `inset` CSS pixels from the painted boundary. Default `inset` is 0. Strokes and transforms are included |
 | `assertRectInside` | `selector`, `polygon`, optional `inset` | No scroll. Each visible SVG rect, including rounded corners, stays inside a filled polygon with at least `inset` CSS pixels from the painted boundary. Default `inset` is 0. Strokes and transforms are included |
+| `assertSvgPaintOrder` | `background`, `foreground` | No scroll. Every visible background match precedes every foreground match in one SVG, including nested groups, in normal SVG paint order |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -447,6 +448,39 @@ node bin/uat.mjs \
 | `fixtures/demo/rect-inside-polygon-missing.json` | The polygon selector matches nothing |
 | `fixtures/demo/rect-inside-inset-bad.json` | `inset` is negative |
 | `fixtures/demo/rect-inside-not-rect.json` | The selector matches a polygon |
+
+## SVG paint order
+
+A connector that crosses a decorative shadow can be correct when the connector is painted later. `assertOutlineClearance` and `assertConnectorClearance` still treat that crossing as a collision. They are unchanged. `assertSvgPaintOrder` is the opt-in structural check for paint order. It does not exclude any pair from those clearance checks.
+
+The step takes `background` and `foreground` selectors. Every visible background match must precede every visible foreground match in the same SVG. Nested groups follow normal SVG paint order: earlier siblings and their descendants paint first. Hidden matches are skipped. The step does not scroll. Matches must belong to one SVG root. A selector that spans two diagrams is ambiguous and fails.
+
+This check reads tree order. It does not read pixels, opacity, filters, masks, blending, or screenshots. A pass means the matched background nodes come before the matched foreground nodes in that SVG. It does not prove that the later shape is visible, that the earlier shape is only decorative, or that the painted result looks right. Pixel review stays a separate step. The check fails when a match is missing, when one match contains the other, when the same node is in both sets, when a match sits in `defs`, `symbol`, `clipPath`, `mask`, `pattern`, or `marker`, or when a match or ancestor up to the SVG has a `z-index` other than `auto`.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/paint-order-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-paint-order
+```
+
+```json
+{ "id": "layers", "do": "assertSvgPaintOrder", "background": "svg .shadow", "foreground": "svg .link" }
+```
+
+`fixtures/demo/paint-order-pass.json` passes: a connector painted after an overlapping shadow, and the same order through nested groups. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/paint-order-invert.json` | The shadow is painted after the connector |
+| `fixtures/demo/paint-order-interleave.json` | A later shadow does not precede an earlier connector |
+| `fixtures/demo/paint-order-roots.json` | Matches span two SVG roots |
+| `fixtures/demo/paint-order-zindex.json` | A match has `z-index` |
+| `fixtures/demo/paint-order-defs.json` | A match is inside `defs` |
+| `fixtures/demo/paint-order-missing.json` | The background selector matches nothing |
+| `fixtures/demo/paint-order-foreground-missing.json` | The foreground selector matches nothing |
+| `fixtures/demo/paint-order-same.json` | The same node is background and foreground |
 
 ## Text contrast
 

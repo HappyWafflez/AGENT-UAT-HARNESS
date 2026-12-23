@@ -1,0 +1,8 @@
+{
+  "name": "paint-order-interleave",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/paint-order.html" },
+    { "id": "order", "do": "assertSvgPaintOrder", "background": "#interleave .under", "foreground": "#interleave .over" }
+  ]
+}

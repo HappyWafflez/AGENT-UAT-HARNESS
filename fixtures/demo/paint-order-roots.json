@@ -1,0 +1,8 @@
+{
+  "name": "paint-order-roots",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/paint-order.html" },
+    { "id": "order", "do": "assertSvgPaintOrder", "background": ".split-shadow", "foreground": ".split-link" }
+  ]
+}

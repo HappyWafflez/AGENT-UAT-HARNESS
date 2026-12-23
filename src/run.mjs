@@ -25,6 +25,7 @@ import { stepWrites } from "./cleanup.mjs";
 import { redact } from "./scenario.mjs";
 import { connectorPlan, connectorProblem, probeConnectors } from "./connectors.mjs";
 import { insidePlan, insideProblem, rectInsideProblem } from "./inside.mjs";
+import { layerPlan, layerProblem, probeLayers } from "./layers.mjs";
 import { outlinePlan, outlineProblem, probeOutlines } from "./outlines.mjs";
 import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
@@ -240,6 +241,26 @@ async function inspectConnectors(page, plan, timeoutMs) {
   throw new Error(last);
 }
 
+async function inspectLayers(page, plan, timeoutMs) {
+  const start = Date.now();
+  let last = `selector matched nothing: ${plan.background}`;
+  while (Date.now() - start <= timeoutMs) {
+    let info;
+    try {
+      info = await page.evaluate(probeLayers, { background: plan.background, foreground: plan.foreground });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.includes("is not a valid selector") ? "invalid selector" : message);
+    }
+    if (info && info.invalid) throw new Error("invalid selector");
+    if (info && info.tooMany) return info;
+    if (info && !info.missing) return info;
+    if (info && info.message) last = info.message;
+    await sleep(100);
+  }
+  throw new Error(last);
+}
+
 async function inspectOutlines(page, plan, timeoutMs) {
   const start = Date.now();
   let last = `selector matched nothing: ${plan.selector}`;
@@ -403,6 +424,13 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     const plan = insidePlan(step);
     const info = await inspectOutlines(page, plan, timeout);
     const problem = rectInsideProblem(info, plan);
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertSvgPaintOrder") {
+    const plan = layerPlan(step);
+    const info = await inspectLayers(page, plan, timeout);
+    const problem = layerProblem(info, plan);
     if (problem) throw new Error(problem);
     return;
   }

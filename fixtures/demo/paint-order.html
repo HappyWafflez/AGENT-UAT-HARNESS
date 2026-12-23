@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SVG paint order</title>
+  <style>
+    body { margin: 0; }
+    svg { position: absolute; overflow: visible; }
+    #pass { left: 40px; top: 40px; }
+    #nested { left: 240px; top: 40px; }
+    #invert { left: 440px; top: 40px; }
+    #interleave { left: 40px; top: 180px; }
+    #left { left: 240px; top: 180px; }
+    #right { left: 400px; top: 180px; }
+    #raised { left: 560px; top: 180px; }
+    #defs-case { left: 40px; top: 320px; }
+    .shadow { fill: #c5ced9; }
+    .link { fill: none; stroke: #243044; stroke-width: 4; }
+  </style>
+</head>
+<body>
+  <svg id="pass" width="160" height="100" viewBox="0 0 160 100">
+    <rect id="pass-shadow" class="shadow" x="20" y="30" width="120" height="40"></rect>
+    <line id="pass-link" class="link" x1="10" y1="50" x2="150" y2="50"></line>
+  </svg>
+  <svg id="nested" width="160" height="100" viewBox="0 0 160 100">
+    <g id="nested-shadows">
+      <rect id="nested-shadow" class="shadow" x="20" y="30" width="120" height="40"></rect>
+    </g>
+    <g id="nested-links">
+      <line id="nested-link" class="link" x1="10" y1="50" x2="150" y2="50"></line>
+    </g>
+  </svg>
+  <svg id="invert" width="160" height="100" viewBox="0 0 160 100">
+    <line id="invert-link" class="link" x1="10" y1="50" x2="150" y2="50"></line>
+    <rect id="invert-shadow" class="shadow" x="20" y="30" width="120" height="40"></rect>
+  </svg>
+  <svg id="interleave" width="160" height="100" viewBox="0 0 160 100">
+    <rect id="inter-shadow-a" class="shadow under" x="16" y="20" width="50" height="60"></rect>
+    <line id="inter-link-a" class="link over" x1="10" y1="40" x2="150" y2="40"></line>
+    <rect id="inter-shadow-b" class="shadow under" x="90" y="20" width="50" height="60"></rect>
+    <line id="inter-link-b" class="link over" x1="10" y1="60" x2="150" y2="60"></line>
+  </svg>
+  <svg id="left" width="140" height="100" viewBox="0 0 140 100">
+    <rect id="left-shadow" class="shadow split-shadow" x="16" y="30" width="100" height="40"></rect>
+    <line id="left-link" class="link split-link" x1="8" y1="50" x2="132" y2="50"></line>
+  </svg>
+  <svg id="right" width="140" height="100" viewBox="0 0 140 100">
+    <rect id="right-shadow" class="shadow split-shadow" x="16" y="30" width="100" height="40"></rect>
+    <line id="right-link" class="link split-link" x1="8" y1="50" x2="132" y2="50"></line>
+  </svg>
+  <svg id="raised" width="160" height="100" viewBox="0 0 160 100">
+    <rect id="raised-shadow" class="shadow" x="20" y="30" width="120" height="40" style="z-index: 1"></rect>
+    <line id="raised-link" class="link" x1="10" y1="50" x2="150" y2="50"></line>
+  </svg>
+  <svg id="defs-case" width="160" height="100" viewBox="0 0 160 100">
+    <defs>
+      <rect id="defs-shadow" class="shadow" x="20" y="30" width="120" height="40"></rect>
+    </defs>
+    <line id="defs-link" class="link" x1="10" y1="50" x2="150" y2="50"></line>
+  </svg>
+</body>
+</html>

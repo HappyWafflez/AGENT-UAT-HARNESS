@@ -1,0 +1,8 @@
+{
+  "name": "paint-order-invert",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/paint-order.html" },
+    { "id": "order", "do": "assertSvgPaintOrder", "background": "#invert-shadow", "foreground": "#invert-link" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "paint-order-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/paint-order.html" },
+    { "id": "overlap", "do": "assertSvgPaintOrder", "background": "#pass-shadow", "foreground": "#pass-link" },
+    { "id": "nested", "do": "assertSvgPaintOrder", "background": "#nested-shadow", "foreground": "#nested-link" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "paint-order-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/paint-order.html" },
+    { "id": "order", "do": "assertSvgPaintOrder", "background": "#absent", "foreground": "#pass-link" }
+  ]
+}

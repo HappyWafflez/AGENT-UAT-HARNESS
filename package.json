@@ -21,7 +21,8 @@
     "check:outlines": "node tests/outline-checks.mjs",
     "check:inside": "node tests/inside-checks.mjs",
     "check:rect-inside": "node tests/rect-inside-checks.mjs",
-    "check:paint-order": "node tests/paint-order-checks.mjs"
+    "check:paint-order": "node tests/paint-order-checks.mjs",
+    "check:svg-text": "node tests/svg-text-checks.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,12 @@
+{
+  "name": "svg-text-pass",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/svg-text.html" },
+    { "id": "html", "do": "assertText", "selector": "#html-label", "text": "Ready" },
+    { "id": "plain", "do": "assertText", "selector": "#plain", "text": "North wing" },
+    { "id": "split", "do": "assertText", "selector": "#split", "text": "North wing" },
+    { "id": "tspan", "do": "assertText", "selector": "#split tspan:nth-of-type(2)", "text": "wing" },
+    { "id": "meta", "do": "assertText", "selector": "#meta", "text": "Visible" }
+  ]
+}

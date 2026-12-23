@@ -1,0 +1,8 @@
+{
+  "name": "svg-text-invisible",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/svg-text.html" },
+    { "id": "ghost", "do": "assertText", "selector": "#ghost", "text": "Invisible label", "timeoutMs": 800 }
+  ]
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SVG text labels</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    svg { display: block; }
+    text { font-size: 16px; fill: #243044; }
+    #gone { display: none; }
+    #ghost { fill: none; stroke: none; }
+  </style>
+</head>
+<body>
+  <p id="html-label">Ready</p>
+  <svg id="board" width="360" height="180" viewBox="0 0 360 180">
+    <text id="plain" x="16" y="28">North wing</text>
+    <text id="split" x="16" y="56">
+      <tspan>North</tspan>
+      <tspan dx="6">wing</tspan>
+    </text>
+    <text id="meta" x="16" y="84">
+      Visible
+      <title>Secret title</title>
+      <desc>Secret desc</desc>
+    </text>
+    <text id="gone" x="16" y="112">Hidden label</text>
+    <text id="ghost" x="16" y="140">Invisible label</text>
+    <title id="page-title">Diagram title</title>
+  </svg>
+</body>
+</html>

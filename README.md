@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside /tmp/uat-paint-order
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside /tmp/uat-paint-order /tmp/uat-svg-text
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -163,7 +163,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `fill` | `selector`, `text` | Write. A value of `${NAME}` is read from the environment and redacted |
 | `select` | `selector`, `label` or `value` | Write |
 | `press` | `selector`, `key` | Write |
-| `assertText` | `selector`, `text` or `includes` or `oneOf` | Polls until the text matches or the step timeout ends. The read uses that same timeout |
+| `assertText` | `selector`, `text` or `includes` or `oneOf` | Polls until the text matches or the step timeout ends. The read uses that same timeout. HTML uses rendered text. SVG `text` and `tspan` use the visible label, including split `tspan` runs |
 | `assertVisible` / `assertHidden` | `selector` | |
 | `assertCount` | `selector`, `count` | |
 | `assertAttribute` | `selector`, `name`, `value` or `includes` or `excludes` | |
@@ -219,6 +219,25 @@ node bin/uat.mjs \
 | `fixtures/demo/wait-url-mixed.json` | `wait` names both `ms` and `pathname` |
 | `fixtures/demo/text-timeout.json` | The selector matches nothing, and the step ends at `timeoutMs` |
 | `fixtures/demo/text-missing.json` | The same missing selector, bounded by `--timeout` |
+
+## SVG text labels
+
+`assertTextBounds` measures SVG label boxes. It does not read the label string. `assertText` is the string check. HTML matches still use rendered text, including the same trim, `includes`, and `oneOf` rules. An SVG `text` or `tspan` reads the visible characters of that node and its `tspan` descendants. Split labels join in document order, and whitespace collapses to one space. The first match is used.
+
+The SVG read skips `title`, `desc`, and `metadata`. A selector that matches those nodes fails. Hidden or invisible SVG text fails instead of matching. Invisible means opacity 0, or no painted fill and no painted stroke. The check does not fall back to `textContent` when a read fails for another reason. A match that is neither HTML nor SVG `text` or `tspan` fails. Glyph bounds stay with `assertTextBounds`.
+
+```json
+{ "id": "label", "do": "assertText", "selector": "svg text.room", "text": "North wing" }
+```
+
+`fixtures/demo/svg-text-pass.json` passes: an HTML label, a plain SVG label, a split `tspan` label, one `tspan`, and a label whose `title` and `desc` stay unread. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/svg-text-hidden.json` | The SVG label is hidden |
+| `fixtures/demo/svg-text-invisible.json` | The SVG label has no painted fill or stroke |
+| `fixtures/demo/svg-text-metadata.json` | The selector matches SVG `title` metadata |
+| `fixtures/demo/svg-text-mismatch.json` | The visible SVG label does not match |
 
 ## Geometry checks
 

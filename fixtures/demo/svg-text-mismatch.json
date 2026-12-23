@@ -1,0 +1,8 @@
+{
+  "name": "svg-text-mismatch",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/svg-text.html" },
+    { "id": "plain", "do": "assertText", "selector": "#plain", "text": "South wing", "timeoutMs": 800 }
+  ]
+}

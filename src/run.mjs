@@ -28,6 +28,7 @@ import { insidePlan, insideProblem, rectInsideProblem } from "./inside.mjs";
 import { layerPlan, layerProblem, probeLayers } from "./layers.mjs";
 import { outlinePlan, outlineProblem, probeOutlines } from "./outlines.mjs";
 import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
+import { svgTextTarget } from "./svg-text.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
 
 function sleep(ms) {
@@ -517,8 +518,18 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   if (action === "assertText") {
     const deadline = Date.now() + timeout;
     await until(async () => {
+      const target = page.locator(step.selector).first();
+      await target.waitFor({ state: "attached", timeout: remainingMs(deadline) });
+      const handle = await target.elementHandle({ timeout: remainingMs(deadline) });
+      if (!handle) throw new Error(`selector matched nothing: ${step.selector}`);
+      const info = await handle.evaluate(svgTextTarget);
+      if (!info || info.kind === "other" || info.problem) {
+        throw new Error((info && info.problem) || "selector is not HTML or SVG text");
+      }
       const text = (
-        (await page.locator(step.selector).first().innerText({ timeout: remainingMs(deadline) })) || ""
+        info.kind === "html"
+          ? (await target.innerText({ timeout: remainingMs(deadline) })) || ""
+          : info.text || ""
       ).trim();
       if (Array.isArray(step.oneOf)) return step.oneOf.includes(text) || `text was ${text}`;
       if (typeof step.includes === "string") {

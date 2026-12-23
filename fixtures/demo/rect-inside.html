@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rect inside polygon</title>
+  <style>
+    body { margin: 0; }
+    svg { position: absolute; overflow: visible; }
+    #pass { left: 40px; top: 40px; }
+    #tight { left: 240px; top: 40px; }
+    #out { left: 440px; top: 40px; }
+    #stroke { left: 40px; top: 180px; }
+    #round { left: 240px; top: 180px; }
+    #scaled { left: 440px; top: 180px; }
+    #plate { left: 40px; top: 340px; }
+    #hollow { left: 300px; top: 340px; }
+    #chamfer { left: 500px; top: 340px; }
+    .badge { fill: #d9e4f2; stroke: #243044; stroke-width: 4; }
+    .mark { fill: #efe3c8; stroke: #243044; stroke-width: 4; }
+    .plain { fill: #d9e4f2; stroke: none; }
+    .wide { fill: #efe3c8; stroke: #243044; stroke-width: 8; }
+    .empty { fill: none; stroke: #243044; stroke-width: 4; }
+  </style>
+</head>
+<body>
+  <svg id="pass" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="pass-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="pass-mark" class="mark" x="48" y="40" width="64" height="40"></rect>
+  </svg>
+  <svg id="tight" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="tight-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="tight-mark" class="mark" x="24" y="40" width="40" height="40"></rect>
+  </svg>
+  <svg id="out" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="out-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="out-mark" class="mark" x="120" y="40" width="40" height="40"></rect>
+  </svg>
+  <svg id="stroke" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="stroke-badge" class="plain" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="stroke-mark" class="wide" x="22" y="40" width="40" height="40"></rect>
+  </svg>
+  <svg id="round" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="round-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="round-mark" class="mark" x="28" y="28" width="50" height="50" rx="16" ry="16"></rect>
+  </svg>
+  <svg id="scaled" width="220" height="160" viewBox="0 0 220 160">
+    <g id="scaled-pair" transform="translate(10 8) scale(1.5)">
+      <polygon id="scaled-badge" class="badge" points="12,12 92,12 92,68 12,68"></polygon>
+      <rect id="scaled-mark" class="mark" x="32" y="24" width="40" height="28" rx="6" ry="6"></rect>
+    </g>
+  </svg>
+  <svg id="plate" width="220" height="140" viewBox="0 0 220 140">
+    <polygon id="plate-badge" class="badge" points="50,16 170,16 204,124 16,124"></polygon>
+    <rect id="plate-fit" class="mark" x="70" y="48" width="80" height="22" rx="4" ry="4"></rect>
+    <rect id="plate-long" class="mark" x="24" y="28" width="172" height="22"></rect>
+  </svg>
+  <svg id="hollow" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="hollow-badge" class="empty" points="20,20 140,20 140,100 20,100"></polygon>
+    <rect id="hollow-mark" class="mark" x="48" y="40" width="64" height="40"></rect>
+  </svg>
+  <svg id="chamfer" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="chamfer-badge" class="badge" points="36,20 140,20 140,100 20,100 20,36"></polygon>
+    <rect id="chamfer-mark" class="mark" x="28" y="28" width="48" height="48" rx="20" ry="20"></rect>
+  </svg>
+</body>
+</html>

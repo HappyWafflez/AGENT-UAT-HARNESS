@@ -1,0 +1,8 @@
+{
+  "name": "rect-inside-inset-bad",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/rect-inside.html" },
+    { "id": "badge", "do": "assertRectInside", "selector": "#pass-mark", "polygon": "#pass-badge", "inset": -1 }
+  ]
+}

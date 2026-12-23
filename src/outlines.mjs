@@ -406,6 +406,7 @@ export function probeOutlines(input) {
       const y = el.y.baseVal.value;
       const width = el.width.baseVal.value;
       const height = el.height.baseVal.value;
+      if (!(width > 0) || !(height > 0)) return { failed: "has no outline measurement" };
       const points = [
         mapPoint(el, x, y),
         mapPoint(el, x + width, y),
@@ -413,7 +414,40 @@ export function probeOutlines(input) {
         mapPoint(el, x, y + height),
       ];
       if (points.some((point) => !point)) return { failed: "has no screen transform" };
-      return { kind: "polygon", stroke, points };
+      let rx = Number(el.rx && el.rx.baseVal ? el.rx.baseVal.value : 0);
+      let ry = Number(el.ry && el.ry.baseVal ? el.ry.baseVal.value : 0);
+      if (!Number.isFinite(rx) || rx < 0) rx = 0;
+      if (!Number.isFinite(ry) || ry < 0) ry = 0;
+      if (rx > 0 && ry === 0) ry = rx;
+      if (ry > 0 && rx === 0) rx = ry;
+      rx = Math.min(rx, width / 2);
+      ry = Math.min(ry, height / 2);
+      const samples = [];
+      const add = (px, py) => {
+        const mapped = mapPoint(el, px, py);
+        if (!mapped) return false;
+        samples.push(mapped);
+        return true;
+      };
+      if (rx <= 0 || ry <= 0) {
+        samples.push(...points);
+      } else {
+        const corners = [
+          { cx: x + width - rx, cy: y + ry, start: -Math.PI / 2, end: 0 },
+          { cx: x + width - rx, cy: y + height - ry, start: 0, end: Math.PI / 2 },
+          { cx: x + rx, cy: y + height - ry, start: Math.PI / 2, end: Math.PI },
+          { cx: x + rx, cy: y + ry, start: Math.PI, end: (Math.PI * 3) / 2 },
+        ];
+        for (const corner of corners) {
+          for (let i = 0; i <= 8; i += 1) {
+            const angle = corner.start + ((corner.end - corner.start) * i) / 8;
+            if (!add(corner.cx + rx * Math.cos(angle), corner.cy + ry * Math.sin(angle))) {
+              return { failed: "has no screen transform" };
+            }
+          }
+        }
+      }
+      return { kind: "polygon", stroke, points, samples, rx, ry };
     }
     if (tag === "polygon" || tag === "polyline") {
       const points = [];

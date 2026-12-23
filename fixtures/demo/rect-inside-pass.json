@@ -1,0 +1,14 @@
+{
+  "name": "rect-inside-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/rect-inside.html" },
+    { "id": "badge", "do": "assertRectInside", "selector": "#pass-mark", "polygon": "#pass-badge", "inset": 4 },
+    { "id": "round", "do": "assertRectInside", "selector": "#round-mark", "polygon": "#round-badge", "inset": 4 },
+    { "id": "chamfer", "do": "assertRectInside", "selector": "#chamfer-mark", "polygon": "#chamfer-badge", "inset": 0 },
+    { "id": "scaled", "do": "assertRectInside", "selector": "#scaled-mark", "polygon": "#scaled-badge", "inset": 4 },
+    { "id": "plate", "do": "assertRectInside", "selector": "#plate-fit", "polygon": "#plate-badge", "inset": 4 },
+    { "id": "apart", "do": "assertOutlineClearance", "selector": "#pass-mark", "other": "#out-mark", "gap": 1 }
+  ]
+}

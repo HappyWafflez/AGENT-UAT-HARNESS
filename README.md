@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, `assertCircleInside`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, `assertCircleInside`, `assertRectInside`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -185,6 +185,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertConnectorClearance` | `selector`, `labels`, optional `gap`, optional `crossings` | No scroll. Transformed SVG `line` and `polyline` segments stay clear of visible HTML or SVG labels. `crossings: true` also refuses connector crossings. Shared endpoints are allowed |
 | `assertOutlineClearance` | `selector`, optional `other`, optional `gap` | No scroll. Painted SVG outlines, including stroke and screen transforms, stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertCircleInside` | `selector`, `polygon`, optional `inset` | No scroll. Each visible SVG circle stays inside a filled polygon with at least `inset` CSS pixels from the painted boundary. Default `inset` is 0. Strokes and transforms are included |
+| `assertRectInside` | `selector`, `polygon`, optional `inset` | No scroll. Each visible SVG rect, including rounded corners, stays inside a filled polygon with at least `inset` CSS pixels from the painted boundary. Default `inset` is 0. Strokes and transforms are included |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -411,6 +412,41 @@ node bin/uat.mjs \
 | `fixtures/demo/inside-missing.json` | The circle selector matches nothing |
 | `fixtures/demo/inside-polygon-missing.json` | The polygon selector matches nothing |
 | `fixtures/demo/inside-inset-bad.json` | `inset` is negative |
+
+## Rect inside a polygon
+
+`assertInView` and a viewBox comparison can pass a plate that stays inside the viewport or the SVG box and still crosses a sloped polygon side. `assertOutlineClearance` treats a contained rect as overlap. `assertRectInside` is the opt-in containment check for that case. It uses the same `selector`, `polygon`, and optional `inset` fields as `assertCircleInside`. Default `inset` is 0. The limit is 0 to 10000 CSS pixels.
+
+The check maps each visible SVG `rect` through the screen transform, including rotation, scale, and skew. A sharp rect uses its four mapped corners. A rounded rect samples each corner arc, so `rx` and `ry` stay in the measurement after a non-uniform transform. Painted inset is the smallest distance from that outline to the polygon boundary, minus half of each stroke. The rect must stay inside with at least `inset` CSS pixels. A rect whose fill or painted edge is outside fails, including a long plate that sits inside the viewBox and outside angled sides. An unfilled polygon fails. A match that is not a `rect` fails. Hidden matches are skipped. The step does not scroll.
+
+Each rect must fit inside at least one matched polygon. This check does not measure `path` plates, miter spikes, or square caps. A zero-width or zero-height rect has no outline measurement.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/rect-inside-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-rect-inside
+```
+
+```json
+{ "id": "plate", "do": "assertRectInside", "selector": "svg rect.plate", "polygon": "svg polygon.badge", "inset": 4 }
+```
+
+`fixtures/demo/rect-inside-pass.json` passes: a stroked rect inside a stroked polygon, a rounded rect, a rounded rect whose sharp corner would cross a chamfer, a scaled pair, a plate that fits between angled sides, and a separate outline-clearance pair that stays apart. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/rect-inside-outside.json` | The rect is outside the polygon |
+| `fixtures/demo/rect-inside-inset.json` | The rect is inside, and the painted inset is under 4px |
+| `fixtures/demo/rect-inside-stroke.json` | The fill rect is inside, and the painted stroke crosses the boundary |
+| `fixtures/demo/rect-inside-plate.json` | A long plate stays inside the viewBox and crosses the angled sides |
+| `fixtures/demo/rect-inside-separation.json` | `assertOutlineClearance` still treats containment as overlap |
+| `fixtures/demo/rect-inside-fill.json` | The polygon has no fill |
+| `fixtures/demo/rect-inside-missing.json` | The rect selector matches nothing |
+| `fixtures/demo/rect-inside-polygon-missing.json` | The polygon selector matches nothing |
+| `fixtures/demo/rect-inside-inset-bad.json` | `inset` is negative |
+| `fixtures/demo/rect-inside-not-rect.json` | The selector matches a polygon |
 
 ## Text contrast
 

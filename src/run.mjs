@@ -24,7 +24,7 @@ import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } f
 import { stepWrites } from "./cleanup.mjs";
 import { redact } from "./scenario.mjs";
 import { connectorPlan, connectorProblem, probeConnectors } from "./connectors.mjs";
-import { insidePlan, insideProblem } from "./inside.mjs";
+import { insidePlan, insideProblem, rectInsideProblem } from "./inside.mjs";
 import { outlinePlan, outlineProblem, probeOutlines } from "./outlines.mjs";
 import { probeSpacing, spacingPlan, spacingProblem } from "./spacing.mjs";
 import { parseWav, wavPlan, wavProblem } from "./wav.mjs";
@@ -396,6 +396,13 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
     const plan = insidePlan(step);
     const info = await inspectOutlines(page, plan, timeout);
     const problem = insideProblem(info, plan);
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (action === "assertRectInside") {
+    const plan = insidePlan(step);
+    const info = await inspectOutlines(page, plan, timeout);
+    const problem = rectInsideProblem(info, plan);
     if (problem) throw new Error(problem);
     return;
   }

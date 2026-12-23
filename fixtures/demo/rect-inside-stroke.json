@@ -1,0 +1,8 @@
+{
+  "name": "rect-inside-stroke",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/rect-inside.html" },
+    { "id": "badge", "do": "assertRectInside", "selector": "#stroke-mark", "polygon": "#stroke-badge", "inset": 0 }
+  ]
+}

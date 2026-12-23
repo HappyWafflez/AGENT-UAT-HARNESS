@@ -43,7 +43,7 @@ Steps run one at a time in a new browser context that is discarded when the run 
 
 Each step is one action. `goto` and `reload` change the page. `click` follows a link or presses a control that only changes the page in the browser. `drag` and `doubleClick` send a pointer gesture on a target that is already in view. `fill`, `select`, and `press` edit a form and are writes. A `click`, `drag`, or `doubleClick` with `"writes": true` is also a write, which is the form used for a submit button or for a gesture that changes stored data.
 
-Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
+Read-only checks do not change the page: `assertText`, `assertVisible`, `assertHidden`, `assertCount`, `assertAttribute`, `assertChecked`, `assertValidation`, `assertUrl`, `assertMotion`, `assertWav`, `assertInView`, `assertHit`, `assertEnabled`, `assertTextBounds`, `assertNoOverlap`, `assertMinGap`, `assertConnectorClearance`, `assertOutlineClearance`, `assertCircleInside`, and `assertContrast`. `viewport`, `scroll`, `wait`, and `screenshot` set the view or record it. `scroll` moves only on the vertical axis. `assertText` uses the step timeout, or `--timeout` when the step omits `timeoutMs`. A `click` returns when the control has been pressed. If a later script then changes the URL, follow the click with `wait` and `pathname` or `includes`, or with `assertUrl`. That wait is bounded by the same timeout and replaces a fixed sleep.
 
 A `click` with `"scroll": false` sends a real pointer click at the center and does not scroll the target into view. It refuses, and does not click, unless the in-view, hit, and enabled checks would pass. Omit `scroll`, or set it to true, to keep the usual click, which may scroll on both axes.
 
@@ -60,7 +60,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -184,6 +184,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | `assertMinGap` | `selector`, optional `other`, optional `gap` | No scroll. Pairwise rendered screen boxes of visible HTML or SVG matches stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
 | `assertConnectorClearance` | `selector`, `labels`, optional `gap`, optional `crossings` | No scroll. Transformed SVG `line` and `polyline` segments stay clear of visible HTML or SVG labels. `crossings: true` also refuses connector crossings. Shared endpoints are allowed |
 | `assertOutlineClearance` | `selector`, optional `other`, optional `gap` | No scroll. Painted SVG outlines, including stroke and screen transforms, stay at least `gap` CSS pixels apart. Default `gap` is 0, which refuses overlap. `other` compares two groups |
+| `assertCircleInside` | `selector`, `polygon`, optional `inset` | No scroll. Each visible SVG circle stays inside a filled polygon with at least `inset` CSS pixels from the painted boundary. Default `inset` is 0. Strokes and transforms are included |
 | `assertContrast` | `selector`, optional `pseudo` | No scroll. Reads text, or `::placeholder`, against the composited solid background. AA is 4.5:1, or 3:1 for large text |
 
 `assertInView`, `assertHit`, and `assertEnabled` only read the page. They do not click, scroll, or change the hidden state. A failure names the box, the viewport, the scroll position, and the clipping ancestor or the element on top. Labels use the tag and id, including for an SVG child.
@@ -379,6 +380,37 @@ node bin/uat.mjs \
 | `fixtures/demo/outlines-gap-bad.json` | `gap` is negative |
 | `fixtures/demo/outlines-path.json` | A `path` has no outline measurement |
 | `fixtures/demo/outlines-other-missing.json` | `other` matches nothing |
+
+## Circle inside a polygon
+
+`assertOutlineClearance` treats a circle contained in a polygon as overlap. That remains the separation check. `assertCircleInside` is the opt-in containment check. It maps each visible SVG `circle` and filled `polygon` through the screen transform, then measures the painted inset: distance from the circle center to the polygon edge, minus the circle radius, minus half of each stroke. The circle must stay inside with at least `inset` CSS pixels. Default `inset` is 0, so the painted circle may touch the painted boundary. A circle whose center or painted edge is outside fails. An unfilled polygon fails. Hidden matches are skipped. The step does not scroll.
+
+Each circle must fit inside at least one matched polygon. A non-uniform transform samples the circle outline. This check does not measure `path` badges or miter spikes.
+
+```bash
+node bin/uat.mjs \
+  --demo \
+  --scenario fixtures/demo/inside-pass.json \
+  --browser "$BROWSER" \
+  --output /tmp/uat-inside
+```
+
+```json
+{ "id": "badge", "do": "assertCircleInside", "selector": "svg circle.mark", "polygon": "svg polygon.badge", "inset": 4 }
+```
+
+`fixtures/demo/inside-pass.json` passes: a stroked circle inside a stroked polygon, a scaled pair, a non-uniform pair, and a separate outline-clearance pair that stays apart. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/inside-outside.json` | The circle is outside the polygon |
+| `fixtures/demo/inside-inset.json` | The circle is inside, and the painted inset is under 4px |
+| `fixtures/demo/inside-stroke.json` | The fill circle is inside, and the painted stroke crosses the boundary |
+| `fixtures/demo/inside-separation.json` | `assertOutlineClearance` still treats containment as overlap |
+| `fixtures/demo/inside-fill.json` | The polygon has no fill |
+| `fixtures/demo/inside-missing.json` | The circle selector matches nothing |
+| `fixtures/demo/inside-polygon-missing.json` | The polygon selector matches nothing |
+| `fixtures/demo/inside-inset-bad.json` | `inset` is negative |
 
 ## Text contrast
 

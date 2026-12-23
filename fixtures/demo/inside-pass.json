@@ -1,0 +1,12 @@
+{
+  "name": "inside-pass",
+  "writes": false,
+  "steps": [
+    { "id": "size", "do": "viewport", "width": 1280, "height": 800 },
+    { "id": "open", "do": "goto", "path": "/inside.html" },
+    { "id": "badge", "do": "assertCircleInside", "selector": "#pass-mark", "polygon": "#pass-badge", "inset": 4 },
+    { "id": "scaled", "do": "assertCircleInside", "selector": "#scaled-mark", "polygon": "#scaled-badge", "inset": 4 },
+    { "id": "skew", "do": "assertCircleInside", "selector": "#skew-mark", "polygon": "#skew-badge", "inset": 4 },
+    { "id": "apart", "do": "assertOutlineClearance", "selector": "#pass-mark", "other": "#out-mark", "gap": 1 }
+  ]
+}

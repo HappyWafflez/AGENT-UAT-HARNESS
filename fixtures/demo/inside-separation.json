@@ -1,0 +1,8 @@
+{
+  "name": "inside-separation",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/inside.html" },
+    { "id": "apart", "do": "assertOutlineClearance", "selector": "#pass-mark, #pass-badge" }
+  ]
+}

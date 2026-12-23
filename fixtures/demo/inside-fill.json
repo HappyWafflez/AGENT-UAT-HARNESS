@@ -1,0 +1,8 @@
+{
+  "name": "inside-fill",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/inside.html" },
+    { "id": "badge", "do": "assertCircleInside", "selector": "#hollow-mark", "polygon": "#hollow-badge", "inset": 4 }
+  ]
+}

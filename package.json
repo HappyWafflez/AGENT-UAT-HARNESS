@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "Serial browser acceptance runner with opt-in geometry, contrast, pointer, wait, motion, spacing, connector, outline, WAV, and UI cleanup checks, isolated writes, and a reviewed patch handoff.",
+  "description": "Serial browser acceptance runner with opt-in geometry, contrast, pointer, wait, motion, spacing, connector, outline, inset, WAV, and UI cleanup checks, isolated writes, and a reviewed patch handoff.",
   "bin": {
     "uat": "./bin/uat.mjs"
   },
@@ -18,7 +18,8 @@
     "check:spacing": "node tests/spacing-checks.mjs",
     "check:connectors": "node tests/connector-checks.mjs",
     "check:teardown": "node tests/teardown-checks.mjs",
-    "check:outlines": "node tests/outline-checks.mjs"
+    "check:outlines": "node tests/outline-checks.mjs",
+    "check:inside": "node tests/inside-checks.mjs"
   },
   "engines": {
     "node": ">=20"

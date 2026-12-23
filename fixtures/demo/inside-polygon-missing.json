@@ -1,0 +1,8 @@
+{
+  "name": "inside-polygon-missing",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/inside.html" },
+    { "id": "badge", "do": "assertCircleInside", "selector": "#pass-mark", "polygon": "#absent" }
+  ]
+}

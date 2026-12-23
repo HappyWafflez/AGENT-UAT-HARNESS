@@ -1,0 +1,8 @@
+{
+  "name": "inside-inset",
+  "writes": false,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/inside.html" },
+    { "id": "badge", "do": "assertCircleInside", "selector": "#tight-mark", "polygon": "#tight-badge", "inset": 4 }
+  ]
+}

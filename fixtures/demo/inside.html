@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Circle inside polygon</title>
+  <style>
+    body { margin: 0; }
+    svg { position: absolute; overflow: visible; }
+    #pass { left: 40px; top: 40px; }
+    #tight { left: 240px; top: 40px; }
+    #out { left: 440px; top: 40px; }
+    #stroke { left: 40px; top: 180px; }
+    #scaled { left: 240px; top: 180px; }
+    #skew { left: 480px; top: 180px; }
+    #hollow { left: 40px; top: 360px; }
+    .badge { fill: #d9e4f2; stroke: #243044; stroke-width: 4; }
+    .mark { fill: #efe3c8; stroke: #243044; stroke-width: 4; }
+    .plain { fill: #d9e4f2; stroke: none; }
+    .wide { fill: #efe3c8; stroke: #243044; stroke-width: 8; }
+    .empty { fill: none; stroke: #243044; stroke-width: 4; }
+  </style>
+</head>
+<body>
+  <svg id="pass" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="pass-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <circle id="pass-mark" class="mark" cx="80" cy="60" r="16"></circle>
+  </svg>
+  <svg id="tight" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="tight-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <circle id="tight-mark" class="mark" cx="42" cy="60" r="16"></circle>
+  </svg>
+  <svg id="out" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="out-badge" class="badge" points="20,20 140,20 140,100 20,100"></polygon>
+    <circle id="out-mark" class="mark" cx="160" cy="60" r="16"></circle>
+  </svg>
+  <svg id="stroke" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="stroke-badge" class="plain" points="20,20 140,20 140,100 20,100"></polygon>
+    <circle id="stroke-mark" class="wide" cx="38" cy="60" r="16"></circle>
+  </svg>
+  <svg id="scaled" width="220" height="160" viewBox="0 0 220 160">
+    <g id="scaled-pair" transform="translate(10 8) scale(1.5)">
+      <polygon id="scaled-badge" class="badge" points="12,12 92,12 92,68 12,68"></polygon>
+      <circle id="scaled-mark" class="mark" cx="52" cy="40" r="12"></circle>
+    </g>
+  </svg>
+  <svg id="skew" width="220" height="120" viewBox="0 0 220 120">
+    <g id="skew-pair" transform="scale(1.5 1)">
+      <polygon id="skew-badge" class="badge" points="12,12 92,12 92,68 12,68"></polygon>
+      <circle id="skew-mark" class="mark" cx="52" cy="40" r="12"></circle>
+    </g>
+  </svg>
+  <svg id="hollow" width="180" height="120" viewBox="0 0 180 120">
+    <polygon id="hollow-badge" class="empty" points="20,20 140,20 140,100 20,100"></polygon>
+    <circle id="hollow-mark" class="mark" cx="80" cy="60" r="16"></circle>
+  </svg>
+</body>
+</html>

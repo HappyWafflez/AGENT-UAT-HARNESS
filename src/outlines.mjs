@@ -487,6 +487,8 @@ export function probeOutlines(input) {
       items.push({
         key: nodeKey(el),
         name: labelOf(el),
+        tag: String(el.tagName || "").toLowerCase(),
+        fill: hidden ? "" : String(getComputedStyle(el).fill || ""),
         hidden,
         failed,
         ...shape,

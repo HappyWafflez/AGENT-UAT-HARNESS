@@ -1,0 +1,8 @@
+{
+  "name": "confirm-prompt",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/confirm.html" },
+    { "id": "ask", "do": "click", "selector": "#ask", "writes": true, "confirm": "Name?" }
+  ]
+}

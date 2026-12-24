@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Native confirm</title>
+</head>
+<body>
+  <p id="status">kept</p>
+  <button id="delete" type="button">Delete</button>
+  <button id="plain" type="button">Plain</button>
+  <button id="twice" type="button">Twice</button>
+  <button id="ask" type="button">Ask</button>
+  <script>
+    const status = document.getElementById("status");
+    document.getElementById("delete").onclick = () => {
+      if (confirm("Delete this item?")) status.textContent = "deleted";
+    };
+    document.getElementById("plain").onclick = () => {
+      status.textContent = "plain";
+    };
+    document.getElementById("twice").onclick = () => {
+      confirm("Delete this item?");
+      confirm("Delete this item?");
+    };
+    document.getElementById("ask").onclick = () => {
+      prompt("Name?");
+    };
+  </script>
+</body>
+</html>

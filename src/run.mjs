@@ -22,6 +22,7 @@ import {
 } from "./pointer.mjs";
 import { motionDetail, motionPlan, motionProblem, motionSummary, probeMotion } from "./motion.mjs";
 import { stepWrites } from "./cleanup.mjs";
+import { attachDialogGuard, confirmPlan } from "./confirm.mjs";
 import { redact } from "./scenario.mjs";
 import { connectorPlan, connectorProblem, probeConnectors } from "./connectors.mjs";
 import { insidePlan, insideProblem, rectInsideProblem } from "./inside.mjs";
@@ -318,9 +319,14 @@ function viewportSize(step) {
   return { width, height };
 }
 
-async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
+async function runStep(page, step, { baseUrl, outputDir, timeoutMs, dialogs, writes, loopback }) {
   const action = String(step.do || "");
   const timeout = Number(step.timeoutMs || timeoutMs);
+  const expectedConfirm = confirmPlan(step);
+  if (expectedConfirm && (!writes || !loopback)) {
+    throw new Error("confirm acceptance runs only in write-enabled loopback mode");
+  }
+  if (dialogs) dialogs.arm(expectedConfirm);
   if (action === "goto") {
     const target = new URL(step.path || "/", baseUrl);
     if (!sameOrigin(baseUrl, target)) {
@@ -653,6 +659,18 @@ async function runStep(page, step, { baseUrl, outputDir, timeoutMs }) {
   throw new Error(`unknown action ${action || "(blank)"}`);
 }
 
+async function runStepGuarded(page, step, options) {
+  try {
+    await runStep(page, step, options);
+    const problem = options.dialogs ? options.dialogs.finish() : null;
+    if (problem) throw new Error(problem);
+  } catch (error) {
+    const problem = options.dialogs ? options.dialogs.finish() : null;
+    if (problem) throw new Error(problem);
+    throw error;
+  }
+}
+
 function recorded(step, ok, ms, error) {
   const row = {
     id: step.id || "",
@@ -683,7 +701,7 @@ async function runSteps(page, steps, options, { cleanup = false } = {}) {
     }
     const start = Date.now();
     try {
-      await runStep(page, step, options);
+      await runStepGuarded(page, step, options);
       results.push(recorded(step, true, Date.now() - start, null));
     } catch (error) {
       const message = redact(error instanceof Error ? error.message : String(error), options.secrets);
@@ -707,49 +725,58 @@ function cleanupReport(cleanup) {
 
 export async function runScenario(page, scenario, options) {
   const startedAt = new Date().toISOString();
-  const runOptions = { ...options, writes: scenario.writes === true };
-  const main = await runSteps(page, scenario.steps, runOptions);
-  let cleanup = null;
-  if (Array.isArray(scenario.cleanup) && scenario.cleanup.length) {
-    if (options.cancelled && options.cancelled()) {
-      cleanup = {
-        ok: false,
-        skipped: true,
-        steps: [],
-        error: "cleanup skipped because the run was interrupted",
-      };
-    } else {
-      const ran = await runSteps(page, scenario.cleanup, runOptions, { cleanup: true });
-      cleanup = {
-        ok: !ran.failed,
-        skipped: false,
-        steps: ran.results,
-        error: ran.failed ? ran.failed.error : null,
-        failed: ran.failed,
-      };
-    }
-  }
-  const failed = main.failed;
-  const cleanupFailed = cleanup && !cleanup.ok ? cleanup : null;
-  const handoffFailure = failed || (cleanupFailed
-    ? { id: cleanupFailed.failed ? cleanupFailed.failed.id : "cleanup", error: cleanupFailed.error }
-    : null);
-  const report = {
-    name: scenario.name,
-    ok: !failed && !cleanupFailed,
+  const dialogs = attachDialogGuard(page, {
     writes: scenario.writes === true,
-    startedAt,
-    finishedAt: new Date().toISOString(),
-    steps: main.results,
-    handoff: handoffFailure
-      ? {
-          status: "failed",
-          step: handoffFailure.id,
-          detail: handoffFailure.error,
-          patchApplied: false,
-        }
-      : null,
-  };
-  if (cleanup) report.cleanup = cleanupReport(cleanup);
-  return report;
+    loopback: options.loopback === true,
+  });
+  const runOptions = { ...options, writes: scenario.writes === true, dialogs };
+  let main;
+  try {
+    main = await runSteps(page, scenario.steps, runOptions);
+    let cleanup = null;
+    if (Array.isArray(scenario.cleanup) && scenario.cleanup.length) {
+      if (options.cancelled && options.cancelled()) {
+        cleanup = {
+          ok: false,
+          skipped: true,
+          steps: [],
+          error: "cleanup skipped because the run was interrupted",
+        };
+      } else {
+        const ran = await runSteps(page, scenario.cleanup, runOptions, { cleanup: true });
+        cleanup = {
+          ok: !ran.failed,
+          skipped: false,
+          steps: ran.results,
+          error: ran.failed ? ran.failed.error : null,
+          failed: ran.failed,
+        };
+      }
+    }
+    const failed = main.failed;
+    const cleanupFailed = cleanup && !cleanup.ok ? cleanup : null;
+    const handoffFailure = failed || (cleanupFailed
+      ? { id: cleanupFailed.failed ? cleanupFailed.failed.id : "cleanup", error: cleanupFailed.error }
+      : null);
+    const report = {
+      name: scenario.name,
+      ok: !failed && !cleanupFailed,
+      writes: scenario.writes === true,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      steps: main.results,
+      handoff: handoffFailure
+        ? {
+            status: "failed",
+            step: handoffFailure.id,
+            detail: handoffFailure.error,
+            patchApplied: false,
+          }
+        : null,
+    };
+    if (cleanup) report.cleanup = cleanupReport(cleanup);
+    return report;
+  } finally {
+    dialogs.close();
+  }
 }

@@ -1,0 +1,9 @@
+{
+  "name": "confirm-dismiss",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/confirm.html" },
+    { "id": "delete", "do": "click", "selector": "#delete", "writes": true },
+    { "id": "kept", "do": "assertText", "selector": "#status", "text": "kept" }
+  ]
+}

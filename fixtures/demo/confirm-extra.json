@@ -1,0 +1,8 @@
+{
+  "name": "confirm-extra",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/confirm.html" },
+    { "id": "twice", "do": "click", "selector": "#twice", "writes": true, "confirm": "Delete this item?" }
+  ]
+}

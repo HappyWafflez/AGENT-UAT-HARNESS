@@ -1,0 +1,9 @@
+{
+  "name": "confirm-pass",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/confirm.html" },
+    { "id": "delete", "do": "click", "selector": "#delete", "writes": true, "confirm": "Delete this item?" },
+    { "id": "gone", "do": "assertText", "selector": "#status", "text": "deleted" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "confirm-missing",
+  "writes": true,
+  "steps": [
+    { "id": "open", "do": "goto", "path": "/confirm.html" },
+    { "id": "plain", "do": "click", "selector": "#plain", "writes": true, "confirm": "Delete this item?" }
+  ]
+}

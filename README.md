@@ -49,6 +49,25 @@ A `click` with `"scroll": false` sends a real pointer click at the center and do
 
 `drag` and `doubleClick` use that same pointer path. They do not scroll. They refuse unless the target is fully in view, enabled, and the element at the press point is the target or a descendant. A drag stays inside the target box.
 
+A native dialog is dismissed by default. To accept one confirm, put the exact message on that click:
+
+```json
+{ "id": "delete", "do": "click", "selector": "#delete", "writes": true, "confirm": "Delete this item?" }
+```
+
+The scenario must set `"writes": true`, and the run must be loopback. The message must match exactly. A missing confirm, a different message, a second confirm, a `prompt`, or an unexpected dialog fails the step. Read-only and remote runs refuse acceptance. There is no broad auto-accept.
+
+`fixtures/demo/confirm-pass.json` accepts the fixture confirm and reads the deleted status. These fixtures are expected to exit 1:
+
+| File | Failure |
+| --- | --- |
+| `fixtures/demo/confirm-dismiss.json` | A confirm appears on a click that did not name `confirm` |
+| `fixtures/demo/confirm-mismatch.json` | The confirm message is not the expected text |
+| `fixtures/demo/confirm-missing.json` | The click expects a confirm and none appears |
+| `fixtures/demo/confirm-extra.json` | A second confirm appears on the same click |
+| `fixtures/demo/confirm-prompt.json` | The click opens a prompt |
+| `fixtures/demo/confirm-readonly.json` | The scenario did not opt in to writes |
+
 ## Evidence
 
 `--output` receives `report.json` and any screenshot files named by `screenshot` steps. Each step records `id`, `do`, `ok`, `ms`, and `error`. Optional `detail` on the step is copied into the report. A failed run also writes `handoff` with the step and the failure text. `browserExited` records whether the browser process was gone after close.
@@ -60,7 +79,7 @@ A `screenshot` with `selector` captures that element and may scroll it into view
 The runner closes the browser context, closes the browser, and stops the demo server when the run used `--demo`. It does not start, stop, or delete the target under test, and it does not keep a signed-in profile. Delete the output directory when the report and screenshots are no longer needed:
 
 ```bash
-rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside /tmp/uat-paint-order /tmp/uat-svg-text
+rm -rf /tmp/uat-demo /tmp/uat-readonly /tmp/uat-out /tmp/uat-pointer /tmp/uat-wait /tmp/uat-motion /tmp/uat-wav /tmp/uat-spacing /tmp/uat-connectors /tmp/uat-teardown /tmp/uat-outlines /tmp/uat-inside /tmp/uat-rect-inside /tmp/uat-paint-order /tmp/uat-svg-text /tmp/uat-confirm
 ```
 
 Do not signal a browser that this run did not start. `report.json` is the record that this run's browser exited.
@@ -157,7 +176,7 @@ Each step has `id` and `do`. Optional `detail` is copied onto that step in the r
 | --- | --- | --- |
 | `goto` | `path` | Same origin as the base URL |
 | `reload` | | |
-| `click` | `selector`, optional `writes` | |
+| `click` | `selector`, optional `writes`, optional `confirm` | `confirm` is an exact native confirm message for that one click. It requires `"writes": true` and a write-enabled loopback run |
 | `drag` | `selector`, optional `from`, exactly one of `to`, `by`, or `moves`, optional `steps`, optional `writes` | No scroll. Relative `from` / `to` are fractions of the target box. `by` and delta `moves` are CSS pixels. Every point stays inside the target. The button is released if the step fails after the press |
 | `doubleClick` | `selector`, optional `at`, optional `writes` | No scroll. `at` is a fraction of the target box and defaults to the center |
 | `fill` | `selector`, `text` | Write. A value of `${NAME}` is read from the environment and redacted |
